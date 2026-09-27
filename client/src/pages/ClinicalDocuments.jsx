@@ -69,8 +69,8 @@ export default function ClinicalDocuments() {
           <input className="input" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Patient Clinical Notes" required />
         </div>
         <div className="sm:col-span-2">
-          <label className="label">Clinical Document (PDF or TXT)</label>
-          <input ref={fileInput} type="file" accept=".pdf,.txt" onChange={(e) => setFile(e.target.files[0])} className="text-sm" />
+          <label className="label">Clinical Document (PDF, TXT, or scanned image)</label>
+          <input ref={fileInput} type="file" accept=".pdf,.txt,.png,.jpg,.jpeg,.tif,.tiff" onChange={(e) => setFile(e.target.files[0])} className="text-sm" />
         </div>
         <div className="sm:col-span-2">
           <motion.button whileTap={{ scale: 0.98 }} type="submit" disabled={busy} className="btn-primary">

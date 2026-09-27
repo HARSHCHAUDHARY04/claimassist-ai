@@ -40,6 +40,7 @@ def match_requirement(requirement: Dict[str, Any], evidence: Dict[str, Any]) -> 
     result = {
         "requirementId": requirement["requirementId"],
         "requirement": requirement["text"],
+        "label": label,
         "section": requirement["section"],
         "page": requirement["page"],
         "patientEvidence": None,

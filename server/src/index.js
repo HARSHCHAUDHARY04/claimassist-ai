@@ -10,6 +10,7 @@ const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 
 const connectDB = require("./config/db");
+const { startDeadlineMonitor } = require("./services/deadlineMonitor");
 const { errorHandler, notFoundHandler } = require("./middleware/errorHandler");
 const { sanitizeInput } = require("./middleware/validate");
 
@@ -99,6 +100,7 @@ connectDB().then(() => {
   const server = app.listen(PORT, () => {
     console.log(`[server] ClaimAssist AI backend running on http://localhost:${PORT}`);
   });
+  startDeadlineMonitor();
 
   function gracefulShutdown(signal) {
     console.log(`\n[server] ${signal} received — shutting down gracefully...`);

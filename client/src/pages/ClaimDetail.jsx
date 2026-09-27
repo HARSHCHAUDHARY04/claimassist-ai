@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Sparkles, FileSearch, ArrowLeft, AlertCircle } from "lucide-react";
 import DashboardLayout from "../layouts/DashboardLayout";
 import StatusBadge from "../components/StatusBadge";
+import DeadlineBadge from "../components/DeadlineBadge";
 import AnalysisProgress from "../components/AnalysisProgress";
 import { SkeletonCard } from "../components/Skeletons";
 import api, { errorMessage } from "../services/api";
@@ -17,10 +18,12 @@ import AIAnalysisTab from "../components/claim-tabs/AIAnalysisTab";
 import AppealTab from "../components/claim-tabs/AppealTab";
 import DocumentsTab from "../components/claim-tabs/DocumentsTab";
 import HistoryTab from "../components/claim-tabs/HistoryTab";
+import ChatTab from "../components/claim-tabs/ChatTab";
+import ComparePoliciesTab from "../components/claim-tabs/ComparePoliciesTab";
 
 const TABS = [
   "Overview", "Denial Analysis", "Policy Evidence", "Clinical Evidence",
-  "AI Analysis", "Appeal", "Documents", "History",
+  "AI Analysis", "Ask AI", "Compare Policies", "Appeal", "Documents", "History",
 ];
 
 export default function ClaimDetail() {
@@ -42,6 +45,8 @@ export default function ClaimDetail() {
   function mapTab(param) {
     if (param === "ai-analysis") return "AI Analysis";
     if (param === "appeal") return "Appeal";
+    if (param === "ask") return "Ask AI";
+    if (param === "compare") return "Compare Policies";
     return "Overview";
   }
 
@@ -135,6 +140,7 @@ export default function ClaimDetail() {
         <div className="flex items-center gap-3">
           <StatusBadge status={claim.status} />
           {claim.appealabilityClassification && <StatusBadge status={claim.appealabilityClassification} />}
+          <DeadlineBadge deadline={claim.deadline} date={claim.appealDeadline} />
         </div>
         <div className="flex gap-2">
           <motion.button whileTap={{ scale: 0.97 }} onClick={handleAnalyze} disabled={analyzing} className="btn-secondary">
@@ -194,11 +200,13 @@ export default function ClaimDetail() {
           id={`panel-${tab.toLowerCase().replace(/\s+/g, "-")}`}
           aria-labelledby={`tab-${tab.toLowerCase().replace(/\s+/g, "-")}`}
         >
-          {tab === "Overview" && <OverviewTab claim={claim} />}
+          {tab === "Overview" && <OverviewTab claim={claim} onClaimUpdated={setClaim} />}
           {tab === "Denial Analysis" && <DenialAnalysisTab analysis={analysis} />}
           {tab === "Policy Evidence" && <PolicyEvidenceTab analysis={analysis} />}
           {tab === "Clinical Evidence" && <ClinicalEvidenceTab analysis={analysis} />}
           {tab === "AI Analysis" && <AIAnalysisTab analysis={analysis} />}
+          {tab === "Ask AI" && <ChatTab claimId={id} />}
+          {tab === "Compare Policies" && <ComparePoliciesTab claimId={id} analysis={analysis} />}
           {tab === "Appeal" && <AppealTab appeal={appeal} navigate={navigate} claimId={id} />}
           {tab === "Documents" && <DocumentsTab claim={claim} policy={policy} clinicalDoc={clinicalDoc} />}
           {tab === "History" && <HistoryTab claim={claim} appeal={appeal} />}

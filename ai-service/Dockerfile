@@ -3,8 +3,10 @@ FROM python:3.10-slim
 WORKDIR /app
 
 # Install compilation tools (required for faiss-cpu or matching libs on slim images)
+# and Tesseract for OCR of scanned PDFs / image uploads.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
+    tesseract-ocr \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .

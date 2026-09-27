@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { Upload, CheckCircle2, Loader2, BookOpen } from "lucide-react";
+import { Upload, CheckCircle2, Loader2, BookOpen, Compass, ExternalLink } from "lucide-react";
 import DashboardLayout from "../layouts/DashboardLayout";
+import { POLICY_NAVIGATOR_URL } from "../utils/links";
 import { SkeletonTable } from "../components/Skeletons";
 import api, { errorMessage } from "../services/api";
 import { useToast } from "../context/ToastContext";
@@ -67,6 +68,21 @@ export default function Policies() {
     <DashboardLayout title="Policy Library">
       <div className="mb-5 bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-lg px-4 py-2.5">
         This educational prototype uses synthetic healthcare data. Do not upload real patient information.
+      </div>
+
+      <div className="card p-4 mb-5 flex flex-wrap items-center gap-3">
+        <div className="h-9 w-9 rounded-lg bg-brand-50 text-brand-600 dark:bg-brand-950 dark:text-brand-400 flex items-center justify-center shrink-0">
+          <Compass size={18} />
+        </div>
+        <div className="flex-1 min-w-[220px]">
+          <p className="text-sm font-medium text-ink-900 dark:text-white">Need to find or compare an insurance policy?</p>
+          <p className="text-xs text-ink-500 dark:text-slate-400">
+            AI Policy Navigator gives personalized policy recommendations and side-by-side comparisons.
+          </p>
+        </div>
+        <a href={POLICY_NAVIGATOR_URL} target="_blank" rel="noopener noreferrer" className="btn-secondary text-xs px-3 py-1.5">
+          Open AI Policy Navigator <ExternalLink size={13} />
+        </a>
       </div>
 
       <form onSubmit={handleUpload} className="card p-5 mb-6 grid sm:grid-cols-2 gap-4">

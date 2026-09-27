@@ -14,7 +14,10 @@ regex capture from the source text or a source-quoted match.
 """
 
 import re
+import logging
 from typing import List, Dict, Any
+
+logger = logging.getLogger("claimassist.clinical_extractor")
 
 
 DURATION_PATTERN = r"(?:for|persisted for|x)\s*(\d+)\s*(week|month|day)s?"
@@ -131,8 +134,159 @@ def extract_clinical_evidence(text: str) -> Dict[str, Any]:
     if evidence["sources"].get("duration"):
         evidence.setdefault("sources", {})
 
+    evidence["llmAssistedFields"] = []
+    evidence["rejectedLLMQuotes"] = []
+    if _missing_fields(evidence):
+        _llm_quote_fallback(text, pages, evidence)
+
     evidence["extractionCompleteness"] = _score_completeness(evidence)
     return evidence
+
+
+# ---------------------------------------------------------------------------
+# LLM-assisted fallback
+# ---------------------------------------------------------------------------
+# Real notes phrase things in ways the regexes above miss ("pain since early
+# March", "PT x8 sessions without relief"). When fields are missing and a live
+# LLM is configured, the model is asked only to *locate* a verbatim quote for
+# each missing field. The quote must appear in the note, and the value is
+# still derived from that quote by deterministic rules, so the model can
+# point at evidence but never author it.
+
+LLM_QUOTE_PROMPT = """Below are a patient's clinical notes. For each field listed, find the single sentence in the
+notes that documents it and copy it EXACTLY, character for character. Use null if the notes don't document it.
+
+Fields:
+{fields}
+
+NOTES:
+{text}
+
+Respond with a JSON object mapping each field name to the quoted sentence (a string) or null. JSON only."""
+
+_FIELD_DESCRIPTIONS = {
+    "duration": "how long the patient's symptoms have lasted (must contain a number of days, weeks, or months)",
+    "conservative_treatment": "conservative treatment tried before this request (physical therapy, medications, exercise program, etc.)",
+    "treatment_failed": "that conservative treatment did not work or gave inadequate relief",
+    "physician_recommendation": "the physician's recommendation or order for the requested service",
+}
+
+_LOOSE_DURATION = re.compile(rf"\b({_WORD_NUM})\s*(?:\+\s*)?(day|week|month)s?\b", re.IGNORECASE)
+_WORD_VALUES = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
+                "eight": 8, "nine": 9, "ten": 10, "twelve": 12}
+_TREATMENT_KEYWORDS = [
+    ("physical therapy", "physical therapy"), ("physiotherapy", "physical therapy"), (" pt ", "physical therapy"),
+    ("nsaid", "NSAID medication"), ("ibuprofen", "NSAID medication"), ("naproxen", "NSAID medication"),
+    ("home exercise", "home exercise program"), ("chiropractic", "chiropractic care"),
+    ("injection", "injection therapy"), ("muscle relaxant", "muscle relaxant medication"),
+]
+
+
+def _missing_fields(evidence: Dict[str, Any]) -> List[str]:
+    missing = []
+    if not evidence["duration"]:
+        missing.append("duration")
+    if not evidence["conservative_treatment"]:
+        missing.append("conservative_treatment")
+    if not evidence["treatment_failed"]:
+        missing.append("treatment_failed")
+    if not evidence["physician_recommendation"]:
+        missing.append("physician_recommendation")
+    return missing
+
+
+def _page_of_quote(pages: List[Dict[str, Any]], quote: str):
+    from app.services.grounding import normalize_text
+    needle = normalize_text(quote)
+    for page in pages:
+        if needle in normalize_text(page["text"]):
+            return page["page"]
+    return None
+
+
+def _llm_quote_fallback(text: str, pages: List[Dict[str, Any]], evidence: Dict[str, Any]) -> None:
+    from app.services.llm_provider import get_llm_provider, MockLLMProvider
+    from app.services.grounding import parse_llm_json
+
+    try:
+        provider = get_llm_provider()
+        if isinstance(provider, MockLLMProvider):
+            return
+        missing = _missing_fields(evidence)
+        raw = provider.complete(
+            system_prompt="You locate verbatim quotes in clinical documents. You never paraphrase or invent text.",
+            user_prompt=LLM_QUOTE_PROMPT.format(
+                fields="\n".join(f"- {f}: {_FIELD_DESCRIPTIONS[f]}" for f in missing),
+                text=text[:8000],
+            ),
+            max_tokens=800,
+        )
+        quotes = parse_llm_json(raw) or {}
+    except Exception as err:  # the deterministic result is still valid on its own
+        logger.warning("Clinical LLM fallback skipped: %s", err)
+        return
+
+    for field in missing:
+        quote = quotes.get(field)
+        if not isinstance(quote, str) or not quote.strip():
+            continue
+        quote = quote.strip()
+        page = _page_of_quote(pages, quote)
+        if page is None:
+            evidence["rejectedLLMQuotes"].append({"field": field, "quote": quote, "reason": "quote not found in notes"})
+            continue
+        if _apply_quote(field, quote, page, evidence):
+            evidence["llmAssistedFields"].append(field)
+        else:
+            evidence["rejectedLLMQuotes"].append({"field": field, "quote": quote, "reason": "quote does not state this field"})
+
+
+def _apply_quote(field: str, quote: str, page: int, evidence: Dict[str, Any]) -> bool:
+    lowered = f" {quote.lower()} "
+    if field == "duration":
+        m = _LOOSE_DURATION.search(quote)
+        if not m:
+            return False
+        raw_n = m.group(1).lower()
+        n = int(raw_n) if raw_n.isdigit() else _WORD_VALUES.get(raw_n)
+        if not n:
+            return False
+        evidence["duration"] = f"{n} {m.group(2).lower()}s"
+        evidence["sources"]["duration"] = page
+        return True
+
+    if field == "conservative_treatment":
+        labels = []
+        for kw, label in _TREATMENT_KEYWORDS:
+            if kw in lowered and label not in labels:
+                labels.append(label)
+        if not labels:
+            return False
+        evidence["conservative_treatment"].extend(labels)
+        if "NSAID medication" in labels:
+            evidence["previous_medications"].append("NSAIDs")
+        evidence["sources"]["conservative_treatment"] = [
+            {"label": label, "snippet": quote, "page": page} for label in labels
+        ]
+        return True
+
+    if field == "treatment_failed":
+        failure_terms = ("fail", "no improvement", "not improve", "without relief", "no relief", "minimal",
+                         "persist", "did not help", "ineffective", "unsuccessful", "worsen", "inadequate")
+        if not any(t in lowered for t in failure_terms):
+            return False
+        evidence["treatment_failed"] = True
+        evidence["sources"]["treatment_failed"] = {"snippet": quote, "page": page}
+        return True
+
+    if field == "physician_recommendation":
+        if not re.search(r"recommend|order|refer|request|plan", lowered):
+            return False
+        evidence["physician_recommendation"] = quote.rstrip(".")
+        evidence["sources"]["physician_recommendation"] = page
+        return True
+
+    return False
 
 
 def _page_of(pages: List[Dict[str, Any]], snippet: str):

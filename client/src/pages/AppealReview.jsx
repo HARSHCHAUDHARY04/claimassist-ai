@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, RotateCcw, Pencil, Check, X, Download, AlertTriangle, PartyPopper } from "lucide-react";
+import { ArrowLeft, RotateCcw, Pencil, Check, X, Download, AlertTriangle, PartyPopper, History } from "lucide-react";
 import DashboardLayout from "../layouts/DashboardLayout";
 import StatusBadge from "../components/StatusBadge";
 import ScoreGauge from "../components/ScoreGauge";
 import ConfirmDialog from "../components/ConfirmDialog";
+import VersionHistory from "../components/appeal/VersionHistory";
+import OutcomeCard from "../components/appeal/OutcomeCard";
 import { SkeletonCard } from "../components/Skeletons";
 import api, { errorMessage } from "../services/api";
 import { useToast } from "../context/ToastContext";
@@ -23,6 +25,7 @@ export default function AppealReview() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [showRejectConfirm, setShowRejectConfirm] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
 
   async function load() {
     try {
@@ -64,6 +67,7 @@ export default function AppealReview() {
     try {
       const res = await api.put(`/appeals/${appeal._id}`, { content: draftContent });
       setAppeal(res.data.data);
+      setDraftContent(res.data.data.content);
       setEditing(false);
       toast.success("Changes saved.");
     } catch (err) {
@@ -138,7 +142,7 @@ export default function AppealReview() {
       </div>
 
       <AnimatePresence>
-        {appeal.status === "APPROVED" && (
+        {appeal.status === "APPROVED" && !appeal.outcome && (
           <motion.div
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
@@ -183,6 +187,8 @@ export default function AppealReview() {
             </div>
           </div>
 
+          <OutcomeCard appeal={appeal} claim={claim} onUpdated={setAppeal} />
+
           <div className="card p-5">
             <h3 className="text-sm font-semibold text-ink-900 dark:text-slate-100 mb-3">Requirement Matching</h3>
             <div className="space-y-2 max-h-64 overflow-y-auto">
@@ -202,6 +208,15 @@ export default function AppealReview() {
             <StatusBadge status={appeal.status} />
             <div className="flex gap-1.5">
               <motion.button whileTap={{ rotate: -180 }} title="Regenerate" onClick={handleRegenerate} disabled={busy} className="p-1.5 rounded-md text-ink-500 dark:text-slate-400 hover:bg-surface-muted dark:hover:bg-slate-800 transition-colors"><RotateCcw size={15} /></motion.button>
+              <motion.button
+                whileTap={{ scale: 0.9 }}
+                title="Version history"
+                aria-pressed={showHistory}
+                onClick={() => setShowHistory((h) => !h)}
+                className={`p-1.5 rounded-md transition-colors ${showHistory ? "bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300" : "text-ink-500 dark:text-slate-400 hover:bg-surface-muted dark:hover:bg-slate-800"}`}
+              >
+                <History size={15} />
+              </motion.button>
               <motion.button whileTap={{ scale: 0.9 }} title="Edit" onClick={() => setEditing((e) => !e)} className="p-1.5 rounded-md text-ink-500 dark:text-slate-400 hover:bg-surface-muted dark:hover:bg-slate-800 transition-colors"><Pencil size={15} /></motion.button>
             </div>
           </div>
@@ -231,18 +246,34 @@ export default function AppealReview() {
           </AnimatePresence>
 
           <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t border-surface-border dark:border-slate-800">
-            <motion.button whileTap={{ scale: 0.96 }} onClick={() => handleDecision("approve")} disabled={busy} className="btn-primary bg-green-600 hover:bg-green-700">
-              <Check size={15} /> Approve
-            </motion.button>
-            <motion.button whileTap={{ scale: 0.96 }} onClick={() => setShowRejectConfirm(true)} disabled={busy} className="btn-danger">
-              <X size={15} /> Reject
-            </motion.button>
+            {!appeal.outcome && (
+              <>
+                <motion.button whileTap={{ scale: 0.96 }} onClick={() => handleDecision("approve")} disabled={busy} className="btn-primary bg-green-600 hover:bg-green-700">
+                  <Check size={15} /> Approve
+                </motion.button>
+                <motion.button whileTap={{ scale: 0.96 }} onClick={() => setShowRejectConfirm(true)} disabled={busy} className="btn-danger">
+                  <X size={15} /> Reject
+                </motion.button>
+              </>
+            )}
             <motion.button whileTap={{ scale: 0.96 }} onClick={handleDownload} disabled={busy} className="btn-secondary ml-auto">
               <Download size={15} /> Download PDF
             </motion.button>
           </div>
         </div>
       </div>
+
+      <AnimatePresence>
+        {showHistory && (
+          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-5">
+            <VersionHistory
+              appeal={appeal}
+              onClose={() => setShowHistory(false)}
+              onRestored={(updated) => { setAppeal(updated); setDraftContent(updated.content); setEditing(false); }}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <ConfirmDialog
         isOpen={showRejectConfirm}

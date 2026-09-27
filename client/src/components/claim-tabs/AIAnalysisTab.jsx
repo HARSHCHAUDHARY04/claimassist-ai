@@ -4,6 +4,7 @@ import { ShieldQuestion } from "lucide-react";
 import ScoreGauge from "../ScoreGauge";
 import StatusBadge from "../StatusBadge";
 import { EmptyPanel } from "./Shared";
+import GapChecklist from "./GapChecklist";
 
 export default function AIAnalysisTab({ analysis }) {
   if (!analysis) return <EmptyPanel text='Run "Analyze Claim" to see the appealability score and requirement matching.' icon={ShieldQuestion} />;
@@ -26,6 +27,8 @@ export default function AIAnalysisTab({ analysis }) {
           <p className="text-xs text-ink-400 italic border-t border-surface-border pt-3">{s.disclaimer}</p>
         </div>
       </div>
+
+      <GapChecklist advice={analysis.gapAdvice} />
 
       <div className="card overflow-hidden">
         <div className="px-5 py-3 border-b border-surface-border">

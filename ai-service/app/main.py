@@ -3,7 +3,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.routers import parse, evidence, policy, rag, appeal
+from app.routers import parse, evidence, policy, rag, appeal, chat
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger("claimassist.main")
@@ -57,7 +57,8 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "claimassist-ai-service"}
+    from app.services.document_processor import ocr_available
+    return {"status": "ok", "service": "claimassist-ai-service", "ocr": ocr_available()}
 
 
 app.include_router(parse.router, prefix="/ai", tags=["Claim Parsing"])
@@ -65,3 +66,4 @@ app.include_router(evidence.router, prefix="/ai", tags=["Clinical Evidence"])
 app.include_router(policy.router, prefix="/ai", tags=["Policy Indexing"])
 app.include_router(rag.router, prefix="/ai", tags=["RAG & Matching"])
 app.include_router(appeal.router, prefix="/ai", tags=["Appeal Generation"])
+app.include_router(chat.router, prefix="/ai", tags=["Claim Chat"])

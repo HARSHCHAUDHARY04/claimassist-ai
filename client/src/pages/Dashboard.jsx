@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { FileText, AlertTriangle, TrendingUp, FileCheck2, DollarSign, CheckCircle2, Clock, Sparkles } from "lucide-react";
+import { FileText, AlertTriangle, TrendingUp, FileCheck2, DollarSign, CheckCircle2, Clock, Sparkles, BadgeDollarSign } from "lucide-react";
 import DashboardLayout from "../layouts/DashboardLayout";
 import StatCard from "../components/StatCard";
+import UpcomingDeadlines from "../components/UpcomingDeadlines";
 import { SkeletonStatCard, SkeletonCard } from "../components/Skeletons";
 import { ChartCard, ClaimsByStatusChart, DenialCodeDistributionChart, RecoveryByMonthChart, AppealsOverTimeChart } from "../components/charts/ChartComponents";
 import api, { errorMessage } from "../services/api";
@@ -64,7 +65,7 @@ export default function Dashboard() {
       {!stats ? (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-            {Array.from({ length: 7 }).map((_, i) => <SkeletonStatCard key={i} />)}
+            {Array.from({ length: 8 }).map((_, i) => <SkeletonStatCard key={i} />)}
           </div>
           <div className="grid lg:grid-cols-2 gap-5">
             {Array.from({ length: 4 }).map((_, i) => <SkeletonCard key={i} lines={4} />)}
@@ -87,7 +88,21 @@ export default function Dashboard() {
             />
             <StatCard label="Appeals Approved" value={stats.appealsApproved} icon={CheckCircle2} accent="green" onClick={() => navigate("/appeals?status=APPROVED")} />
             <StatCard label="Appeals Pending Review" value={stats.appealsPending} icon={Clock} accent="amber" onClick={() => navigate("/appeals?status=UNDER_REVIEW")} />
+            <StatCard
+              label="Recovered to Date"
+              value={stats.outcomes?.totalRecovered || 0}
+              prefix="$"
+              icon={BadgeDollarSign}
+              accent="green"
+              onClick={() => navigate("/analytics")}
+            />
           </div>
+
+          {stats.upcomingDeadlines && (
+            <div className="mb-6">
+              <UpcomingDeadlines items={stats.upcomingDeadlines} onOpenClaim={(id) => navigate(`/claims/${id}`)} />
+            </div>
+          )}
 
           <div className="grid lg:grid-cols-2 gap-5">
             {[

@@ -25,26 +25,32 @@ const generateAppeal = asyncHandler(async (req, res) => {
     appealability: analysis.appealability,
   });
 
-  let existing = await Appeal.findOne({ claimId: claim.claimId });
-  let versions = existing?.versions || [];
-  if (existing?.content) {
-    versions.push({ content: existing.content, editedAt: new Date(), editedBy: req.user?.id });
-  }
-
-  const appeal = await Appeal.findOneAndUpdate(
-    { claimId: claim.claimId },
-    {
+  let appeal = await Appeal.findOne({ claimId: claim.claimId });
+  if (appeal) {
+    appeal.replaceContent(draft.content, "generated", req.user?.id);
+  } else {
+    appeal = new Appeal({
       claimId: claim.claimId,
       content: draft.content,
-      label: draft.label,
-      citations: draft.citations,
-      missingEvidence: draft.missingEvidence,
-      complianceScore: analysis.appealability.score,
-      status: "DRAFT",
-      versions,
-    },
-    { upsert: true, new: true }
-  );
+      contentSource: "generated",
+      contentUpdatedBy: req.user?.id || null,
+    });
+  }
+  appeal.set({
+    label: draft.label,
+    citations: draft.citations,
+    missingEvidence: draft.missingEvidence,
+    complianceScore: analysis.appealability.score,
+    status: "DRAFT",
+    generatedAt: new Date(),
+    // A regenerated draft starts a fresh review/submission cycle.
+    submittedAt: null,
+    outcome: null,
+    recoveredAmount: null,
+    outcomeNotes: "",
+    outcomeRecordedAt: null,
+  });
+  await appeal.save();
 
   claim.status = "APPEAL_GENERATED";
   await claim.save();
@@ -81,7 +87,9 @@ const listAppeals = asyncHandler(async (req, res) => {
 });
 
 const getAppeal = asyncHandler(async (req, res) => {
-  const appeal = await Appeal.findById(req.params.id);
+  const appeal = await Appeal.findById(req.params.id)
+    .populate("versions.editedBy", "name")
+    .populate("contentUpdatedBy", "name");
   if (!appeal) return res.status(404).json({ success: false, error: "Appeal not found." });
   res.json({ success: true, data: appeal });
 });
@@ -96,8 +104,7 @@ const updateAppeal = asyncHandler(async (req, res) => {
   if (!appeal) return res.status(404).json({ success: false, error: "Appeal not found." });
 
   if (content && content !== appeal.content) {
-    appeal.versions.push({ content: appeal.content, editedAt: new Date(), editedBy: req.user?.id });
-    appeal.content = content;
+    appeal.replaceContent(content, "edited", req.user?.id);
     await appeal.save();
   }
 
@@ -107,16 +114,111 @@ const updateAppeal = asyncHandler(async (req, res) => {
 
 const Notification = require("../models/Notification");
 
+// Makes an earlier version the current letter. The current letter is kept in
+// history, so a restore can itself be undone.
+const restoreVersion = asyncHandler(async (req, res) => {
+  const appeal = await Appeal.findById(req.params.id);
+  if (!appeal) return res.status(404).json({ success: false, error: "Appeal not found." });
+
+  const index = Number(req.params.versionIndex);
+  const version = Number.isInteger(index) ? appeal.versions[index] : null;
+  if (!version) return res.status(404).json({ success: false, error: "Version not found." });
+  if (version.content === appeal.content) {
+    return res.status(422).json({ success: false, error: "That version is identical to the current letter." });
+  }
+
+  appeal.replaceContent(version.content, "restored", req.user?.id);
+  await appeal.save();
+  await logAudit({
+    req, action: "APPEAL_VERSION_RESTORED", resource: "Appeal", resourceId: appeal._id.toString(),
+    details: { versionIndex: index },
+  });
+  res.json({ success: true, data: appeal });
+});
+
+const OUTCOME_CLAIM_STATUS = {
+  PENDING: "APPEAL_SUBMITTED",
+  WON: "RECOVERED",
+  PARTIAL: "RECOVERED",
+  LOST: "DENIAL_UPHELD",
+};
+
+// Records what happened after the approved appeal went to the payer:
+// PENDING (submitted, awaiting decision), WON, PARTIAL, or LOST.
+const recordOutcome = asyncHandler(async (req, res) => {
+  const { outcome, notes } = req.body;
+  if (!OUTCOME_CLAIM_STATUS[outcome]) {
+    return res.status(422).json({ success: false, error: "outcome must be PENDING, WON, PARTIAL, or LOST." });
+  }
+
+  const appeal = await Appeal.findById(req.params.id);
+  if (!appeal) return res.status(404).json({ success: false, error: "Appeal not found." });
+  if (appeal.status !== "APPROVED") {
+    return res.status(422).json({ success: false, error: "Only an approved appeal can be submitted to the payer." });
+  }
+  const claim = await Claim.findOne({ claimId: appeal.claimId });
+  if (!claim) return res.status(422).json({ success: false, error: "Claim for this appeal no longer exists." });
+
+  const billed = claim.amount || 0;
+  let recoveredAmount = null;
+  if (outcome === "WON") {
+    recoveredAmount = req.body.recoveredAmount != null ? Number(req.body.recoveredAmount) : billed;
+  } else if (outcome === "PARTIAL") {
+    recoveredAmount = Number(req.body.recoveredAmount);
+  } else if (outcome === "LOST") {
+    recoveredAmount = 0;
+  }
+  if (recoveredAmount !== null && (!Number.isFinite(recoveredAmount) || recoveredAmount < 0 || recoveredAmount > billed)) {
+    return res.status(422).json({ success: false, error: `Recovered amount must be between 0 and the billed $${billed}.` });
+  }
+  if (outcome === "PARTIAL" && (recoveredAmount === 0 || recoveredAmount === billed)) {
+    return res.status(422).json({ success: false, error: "A partial recovery must be more than $0 and less than the billed amount." });
+  }
+
+  appeal.outcome = outcome;
+  appeal.recoveredAmount = recoveredAmount;
+  appeal.outcomeNotes = typeof notes === "string" ? notes.slice(0, 2000) : appeal.outcomeNotes;
+  appeal.submittedAt = appeal.submittedAt || new Date();
+  appeal.outcomeRecordedAt = outcome === "PENDING" ? null : new Date();
+  await appeal.save();
+
+  claim.status = OUTCOME_CLAIM_STATUS[outcome];
+  await claim.save();
+
+  if (claim.uploadedBy && outcome !== "PENDING") {
+    const message = outcome === "LOST"
+      ? `Payer upheld the denial for claim ${claim.claimId}.`
+      : `Claim ${claim.claimId}: payer ${outcome === "WON" ? "overturned" : "partially overturned"} the denial — $${recoveredAmount.toLocaleString()} recovered.`;
+    await Notification.create({
+      userId: claim.uploadedBy,
+      message,
+      type: outcome === "LOST" ? "warning" : "success",
+      link: `/claims/${claim.claimId}`,
+    }).catch((e) => console.error("Failed to create notification:", e.message));
+  }
+
+  await logAudit({
+    req, action: `APPEAL_OUTCOME_${outcome}`, resource: "Appeal", resourceId: appeal._id.toString(),
+    details: { claimId: claim.claimId, recoveredAmount },
+  });
+  res.json({ success: true, data: appeal });
+});
+
 const approveAppeal = asyncHandler(async (req, res) => {
   const { action } = req.body; // "approve" | "reject"
   const status = action === "reject" ? "REJECTED" : "APPROVED";
+
+  const existing = await Appeal.findById(req.params.id);
+  if (!existing) return res.status(404).json({ success: false, error: "Appeal not found." });
+  if (existing.outcome) {
+    return res.status(422).json({ success: false, error: "This appeal was already submitted to the payer. Regenerate it to start a new review." });
+  }
 
   const appeal = await Appeal.findByIdAndUpdate(
     req.params.id,
     { status, reviewedAt: new Date(), reviewerId: req.user?.id },
     { new: true }
   );
-  if (!appeal) return res.status(404).json({ success: false, error: "Appeal not found." });
 
   const claim = await Claim.findOneAndUpdate({ claimId: appeal.claimId }, { status });
   if (claim && claim.uploadedBy) {
@@ -171,4 +273,6 @@ const downloadPacket = asyncHandler(async (req, res) => {
   fileResponse.data.pipe(res);
 });
 
-module.exports = { generateAppeal, listAppeals, getAppeal, updateAppeal, approveAppeal, downloadPacket };
+module.exports = {
+  generateAppeal, listAppeals, getAppeal, updateAppeal, approveAppeal, downloadPacket, restoreVersion, recordOutcome,
+};

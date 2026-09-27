@@ -13,6 +13,9 @@ const AnalysisSchema = new mongoose.Schema(
     requirements: { type: [mongoose.Schema.Types.Mixed], default: [] },
     matchedRequirements: { type: [mongoose.Schema.Types.Mixed], default: [] },
     appealability: { type: mongoose.Schema.Types.Mixed },
+    policyId: { type: String, default: null },
+    // "What to collect next" checklist with projected score gains (AI service /gap-advice).
+    gapAdvice: { type: mongoose.Schema.Types.Mixed, default: null },
   },
   { timestamps: true }
 );

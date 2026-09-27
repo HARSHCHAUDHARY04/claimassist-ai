@@ -1,6 +1,44 @@
 const Claim = require("../models/Claim");
 const Appeal = require("../models/Appeal");
 const asyncHandler = require("../utils/asyncHandler");
+const { deadlineStatus, DEADLINE_CLOSED_STATUSES } = require("../utils/deadline");
+const { summarizeOutcomes } = require("../utils/outcomes");
+
+const DEADLINE_LOOKAHEAD_DAYS = 30;
+
+// Open claims whose appeal deadline is past or within the lookahead window, soonest first.
+async function getUpcomingDeadlines(now = new Date()) {
+  const horizon = new Date(now.getTime() + DEADLINE_LOOKAHEAD_DAYS * 24 * 60 * 60 * 1000);
+  const claims = await Claim.find({
+    deletedAt: null,
+    status: { $nin: [...DEADLINE_CLOSED_STATUSES] },
+    appealDeadline: { $ne: null, $lte: horizon },
+  })
+    .sort({ appealDeadline: 1 })
+    .limit(8)
+    .select("claimId patientName payer amount status appealDeadline");
+  return claims.map((c) => ({ ...c.toObject(), deadline: deadlineStatus(c, now) }));
+}
+
+async function getOutcomeSummary() {
+  const rows = await Appeal.aggregate([
+    { $match: { outcome: { $in: ["PENDING", "WON", "PARTIAL", "LOST"] } } },
+    { $lookup: { from: "claims", localField: "claimId", foreignField: "claimId", as: "claim" } },
+    { $unwind: { path: "$claim", preserveNullAndEmptyArrays: true } },
+    {
+      $project: {
+        _id: 0,
+        outcome: 1,
+        recoveredAmount: 1,
+        amount: "$claim.amount",
+        denialCode: "$claim.denialCode",
+        payer: "$claim.payer",
+        classification: "$claim.appealabilityClassification",
+      },
+    },
+  ]);
+  return summarizeOutcomes(rows);
+}
 
 const getStats = asyncHandler(async (req, res) => {
   const [totalClaims, deniedClaims, appealableClaims, appealsGenerated, appealsApproved, appealsPending] =
@@ -59,9 +97,13 @@ const getStats = asyncHandler(async (req, res) => {
     { $sort: { month: 1 } },
   ]);
 
+  const [upcomingDeadlines, outcomes] = await Promise.all([getUpcomingDeadlines(), getOutcomeSummary()]);
+
   res.json({
     success: true,
     data: {
+      upcomingDeadlines,
+      outcomes,
       totalClaims,
       deniedClaims,
       appealableClaims,
@@ -100,6 +142,7 @@ const exportStatsCSV = asyncHandler(async (req, res) => {
     { $group: { _id: "$denialCode", count: { $sum: 1 } } },
     { $sort: { count: -1 } },
   ]);
+  const outcomes = await getOutcomeSummary();
 
   const lines = [
     "Metric,Value",
@@ -113,6 +156,18 @@ const exportStatsCSV = asyncHandler(async (req, res) => {
     "",
     "Denial Code,Occurrences",
     ...denialCodeDistribution.map((d) => `"${d._id}",${d.count}`),
+    "",
+    "Appeal Outcomes,Value",
+    `Decided,${outcomes.decided}`,
+    `Won,${outcomes.won}`,
+    `Partially Won,${outcomes.partial}`,
+    `Lost,${outcomes.lost}`,
+    `Awaiting Payer,${outcomes.pending}`,
+    `Win Rate (%),${outcomes.winRate ?? ""}`,
+    `Total Recovered ($),${outcomes.totalRecovered.toFixed(2)}`,
+    "",
+    "Denial Code,Decided,Wins,Win Rate (%)",
+    ...outcomes.byDenialCode.map((g) => `"${g.key}",${g.decided},${g.wins},${g.winRate ?? ""}`),
   ];
 
   const csvContent = lines.join("\n");

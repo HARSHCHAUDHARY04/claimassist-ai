@@ -1,0 +1,11 @@
+Claim ID,Patient ID,Patient Name,Payer,Procedure,Procedure Code,Diagnosis Code,Denial Code,Denial Reason,Amount,Date of Service,Denial Date,Provider
+CLM-2026-101,PT-20001,Maria Lopez (Synthetic),ABC Health Insurance,MRI Cervical Spine,CPT 72141,M50.20,CO-50,Medical necessity not established,2150.00,2026-06-12,2026-06-30,Dr. Sarah Mitchell MD
+CLM-2026-102,PT-20002,Kevin Park (Synthetic),ABC Health Insurance,Knee Arthroscopy,CPT 29881,M23.221,CO-197,Prior authorization not on file,6800.00,2026-07-02,2026-07-20,Lakeside Orthopedics
+CLM-2026-103,PT-20003,Aisha Rahman (Synthetic),Summit Mutual,Physical Therapy Evaluation,CPT 97162,M54.50,PR-1,Applied to deductible,180.00,2026-07-15,2026-07-28,Northside Rehab
+CLM-2026-104,PT-20004,Tom Becker (Synthetic),Summit Mutual,CT Abdomen with Contrast,CPT 74160,R10.9,CO-16,Missing referring provider,1240.00,2026-08-03,2026-08-18,Valley Imaging
+CLM-2026-105,PT-20005,Lena Ivanova (Synthetic),Crestline Health,Echocardiogram,CPT 93306,I34.0,CO-11,Diagnosis inconsistent with procedure,950.00,2026-08-10,2026-08-25,Heart & Vascular Clinic
+CLM-2026-106,PT-20006,Sam Ortiz (Synthetic),Crestline Health,Office Visit Level 4,CPT 99214,E11.9,CO-45,Charge exceeds fee schedule,310.00,2026-08-14,2026-08-29,Family Care Associates
+CLM-2026-107,PT-20007,Priya Nair (Synthetic),ABC Health Insurance,Lumbar Epidural Injection,CPT 62323,M54.16,CO-151,Frequency not supported,1875.00,2026-04-01,2026-04-20,Spine Pain Center
+CLM-2026-108,PT-20008,Jordan Blake (Synthetic),Summit Mutual,Sleep Study,CPT 95810,G47.33,CO-29,Timely filing limit expired,2600.00,2026-01-05,2026-05-15,Metro Sleep Lab
+CLM-2026-101,PT-20009,Duplicate Row (Synthetic),ABC Health Insurance,MRI Cervical Spine,CPT 72141,M50.20,CO-50,Duplicate row for demo,2150.00,2026-06-12,2026-06-30,Dr. Sarah Mitchell MD
+,PT-20010,Missing ID (Synthetic),ABC Health Insurance,X-ray Chest,CPT 71046,R05.9,CO-16,Row missing claim ID for demo,120.00,2026-08-20,2026-09-01,City Clinic

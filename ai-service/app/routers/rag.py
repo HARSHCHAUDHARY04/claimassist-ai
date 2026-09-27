@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException
 from app.models.schemas import (
     RetrievePolicyRequest, MultiPolicyRetrieveRequest, ComparePoliciesRequest,
     EvaluateRetrievalRequest, ExtractRequirementsRequest, MatchEvidenceRequest, ScoreRequest,
+    GapAdviceRequest,
 )
 from app.rag.rag_engine import (
     retrieve_policy_sections, retrieve_multi_policy_sections, compare_policies,
@@ -12,6 +13,7 @@ from app.rag.rag_engine import (
 from app.extraction.requirement_extractor import extract_requirements
 from app.services.requirement_matcher import match_all_requirements
 from app.services.scoring import compute_appealability_score
+from app.services.gap_advisor import advise_gaps
 
 logger = logging.getLogger("claimassist.router.rag")
 router = APIRouter()
@@ -96,3 +98,13 @@ def score_appealability_route(req: ScoreRequest):
     except Exception as exc:
         logger.exception("score_appealability failed")
         raise HTTPException(status_code=500, detail=f"Scoring failed: {exc}")
+
+
+@router.post("/gap-advice")
+def gap_advice_route(req: GapAdviceRequest):
+    try:
+        result = advise_gaps(req.matchedRequirements, req.clinicalEvidence, req.denialCodeKnown, req.denialInfo)
+        return {"success": True, "data": result}
+    except Exception as exc:
+        logger.exception("gap_advice failed")
+        raise HTTPException(status_code=500, detail=f"Gap analysis failed: {exc}")

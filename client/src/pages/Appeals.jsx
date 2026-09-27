@@ -72,14 +72,15 @@ export default function Appeals() {
               <th className="px-4 py-3 font-medium">Claim ID</th>
               <th className="px-4 py-3 font-medium">Status</th>
               <th className="px-4 py-3 font-medium">Compliance Score</th>
+              <th className="px-4 py-3 font-medium">Payer Outcome</th>
               <th className="px-4 py-3 font-medium">Generated</th>
               <th className="px-4 py-3 font-medium text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
-            {appeals === null && <SkeletonTable rows={4} cols={5} />}
+            {appeals === null && <SkeletonTable rows={4} cols={6} />}
             {appeals?.length === 0 && (
-              <tr><td colSpan={5} className="px-4 py-14 text-center">
+              <tr><td colSpan={6} className="px-4 py-14 text-center">
                 <FileCheck2 size={26} className="mx-auto text-ink-400/50 dark:text-slate-600 mb-2" />
                 <p className="text-ink-400 dark:text-slate-400 text-sm">No appeals {statusFilter ? "match this filter" : "generated yet"}.</p>
               </td></tr>
@@ -109,6 +110,16 @@ export default function Appeals() {
                       </div>
                       <span className="text-ink-700 dark:text-slate-300 text-xs tabular-nums">{a.complianceScore}%</span>
                     </div>
+                  ) : <span className="text-ink-400 dark:text-slate-500">—</span>}
+                </td>
+                <td className="px-4 py-3 whitespace-nowrap">
+                  {a.outcome ? (
+                    <span className="inline-flex items-center gap-2">
+                      <StatusBadge status={a.outcome === "PENDING" ? "APPEAL_SUBMITTED" : a.outcome} />
+                      {a.outcome !== "PENDING" && a.outcome !== "LOST" && (
+                        <span className="text-xs text-ink-700 dark:text-slate-300 tabular-nums">${(a.recoveredAmount || 0).toLocaleString()}</span>
+                      )}
+                    </span>
                   ) : <span className="text-ink-400 dark:text-slate-500">—</span>}
                 </td>
                 <td className="px-4 py-3 text-ink-500 dark:text-slate-400">{new Date(a.generatedAt || a.createdAt).toLocaleDateString()}</td>

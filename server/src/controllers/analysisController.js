@@ -7,6 +7,21 @@ const Policy = require("../models/Policy");
 const ClinicalDocument = require("../models/ClinicalDocument");
 const asyncHandler = require("../utils/asyncHandler");
 const ai = require("../services/aiServiceClient");
+const { getDenialInfo, isKnownDenial, evaluatePolicy } = require("../services/claimPipeline");
+
+const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, "..", "..", "storage", "uploads");
+const DEMO_CLINICAL_DIR = path.join(
+  process.env.DEMO_DATA_DIR || path.join(__dirname, "..", "..", "..", "data", "demo"),
+  "clinical"
+);
+
+// Uploaded notes live in UPLOAD_DIR; the demo case's notes ship in the demo bundle.
+function resolveClinicalFile(sourceFile) {
+  const uploaded = path.join(UPLOAD_DIR, sourceFile);
+  if (fs.existsSync(uploaded)) return uploaded;
+  const demo = path.join(DEMO_CLINICAL_DIR, sourceFile);
+  return fs.existsSync(demo) ? demo : uploaded;
+}
 
 // Orchestrates the full pipeline (spec sections 8-14):
 // denial analysis -> RAG policy retrieval -> requirement extraction ->
@@ -35,11 +50,7 @@ const analyzeClaim = asyncHandler(async (req, res) => {
       $or: [{ claimId: claim.claimId }, { patientId: claim.patientId }]
     });
     if (clinicalDoc) {
-      const isDemo = clinicalDoc.sourceFile.startsWith("demo_");
-      const baseDir = isDemo
-        ? path.join(__dirname, "..", "..", "..", "data", "demo", "clinical")
-        : (process.env.UPLOAD_DIR || path.join(__dirname, "..", "..", "storage", "uploads"));
-      clinicalFilePath = path.join(baseDir, clinicalDoc.sourceFile);
+      clinicalFilePath = resolveClinicalFile(clinicalDoc.sourceFile);
     } else {
       return res.status(422).json({
         success: false,
@@ -48,34 +59,32 @@ const analyzeClaim = asyncHandler(async (req, res) => {
     }
   }
 
+  const previousStatus = claim.status;
   claim.status = "PARSING";
   await claim.save();
 
-  const denialInfo = claim.denialCode
-    ? await ai.getDenialCode(claim.denialCode)
-    : { code: null, category: "Unknown / Unmapped Denial Code", explanation: "No denial code on this claim." };
-
-  const clinicalEvidence = await ai.extractClinicalEvidence(
-    clinicalRawText ? { rawText: clinicalRawText } : { filePath: clinicalFilePath }
-  );
-
-  const query = `What medical necessity requirements apply to ${claim.procedure}${
-    denialInfo.category ? ` given a denial for ${denialInfo.category}` : ""
-  }?`;
-  const policySections = await ai.retrievePolicy({ policyId, query, topK: 6 });
-
-  const requirements = await ai.extractRequirements({ policyChunks: policySections });
-  const matchedRequirements = await ai.matchEvidence({ requirements, evidence: clinicalEvidence });
-
-  const appealability = await ai.scoreAppealability({
-    matchedRequirements,
-    evidenceCompleteness: clinicalEvidence.extractionCompleteness || 0,
-    denialCodeKnown: denialInfo.category !== "Unknown / Unmapped Denial Code",
-  });
+  let denialInfo, clinicalEvidence, result;
+  try {
+    denialInfo = await getDenialInfo(claim);
+    clinicalEvidence = await ai.extractClinicalEvidence(
+      clinicalRawText ? { rawText: clinicalRawText } : { filePath: clinicalFilePath }
+    );
+    result = await evaluatePolicy({ claim, policyId, denialInfo, clinicalEvidence });
+  } catch (err) {
+    // Don't leave the claim stuck in PARSING if the AI service fails midway.
+    claim.status = previousStatus;
+    await claim.save();
+    throw err;
+  }
+  const { policySections, requirements, matchedRequirements, appealability } = result;
+  const gapAdvice = await buildGapAdvice({ matchedRequirements, clinicalEvidence, denialInfo });
 
   const analysis = await Analysis.findOneAndUpdate(
     { claimId: claim.claimId },
-    { claimId: claim.claimId, denialInfo, clinicalEvidence, policySections, requirements, matchedRequirements, appealability },
+    {
+      claimId: claim.claimId, policyId, denialInfo, clinicalEvidence, policySections,
+      requirements, matchedRequirements, appealability, gapAdvice,
+    },
     { upsert: true, new: true }
   );
 
@@ -96,15 +105,124 @@ const analyzeClaim = asyncHandler(async (req, res) => {
   claim.status = hasGaps ? "NEEDS_EVIDENCE" : "READY_FOR_APPEAL";
   claim.appealabilityScore = appealability.score;
   claim.appealabilityClassification = appealability.classification;
+  if (denialInfo.appealPrior != null) claim.denialAppealPrior = denialInfo.appealPrior;
   await claim.save();
 
   res.json({ success: true, data: { claim, analysis } });
 });
 
+// Gap advice is supplementary: if the AI service can't produce it, the
+// analysis itself is still valid, so failures are logged, not thrown.
+async function buildGapAdvice({ matchedRequirements, clinicalEvidence, denialInfo }) {
+  try {
+    return await ai.gapAdvice({
+      matchedRequirements,
+      clinicalEvidence,
+      denialCodeKnown: isKnownDenial(denialInfo),
+      denialInfo,
+    });
+  } catch (err) {
+    console.error("[analysis] gap advice failed:", err.message);
+    return null;
+  }
+}
+
 const getAnalysis = asyncHandler(async (req, res) => {
   const analysis = await Analysis.findOne({ claimId: req.params.id });
   if (!analysis) return res.status(404).json({ success: false, error: "No analysis found for this claim yet." });
+
+  // Backfill gap advice for analyses created before it existed.
+  if (!analysis.gapAdvice && analysis.matchedRequirements?.length) {
+    analysis.gapAdvice = await buildGapAdvice(analysis);
+    if (analysis.gapAdvice) await analysis.save();
+  }
   res.json({ success: true, data: analysis });
 });
 
-module.exports = { analyzeClaim, getAnalysis };
+async function resolvePolicyId(claim, analysis) {
+  if (analysis?.policyId) return analysis.policyId;
+  const policy = await Policy.findOne({ payer: claim.payer, indexed: true });
+  return policy?.policyId || null;
+}
+
+const MAX_COMPARE_POLICIES = 4;
+
+// Runs the claim's already-extracted clinical evidence against several
+// policies side by side. Nothing is persisted.
+const comparePolicies = asyncHandler(async (req, res) => {
+  const claim = await Claim.findOne({ claimId: req.params.id, deletedAt: null });
+  if (!claim) return res.status(404).json({ success: false, error: "Claim not found." });
+  const analysis = await Analysis.findOne({ claimId: claim.claimId });
+  if (!analysis) {
+    return res.status(422).json({ success: false, error: "Run Analyze Claim first so clinical evidence is available." });
+  }
+
+  const policyIds = [...new Set((req.body.policyIds || []).filter((id) => typeof id === "string"))];
+  if (policyIds.length < 1 || policyIds.length > MAX_COMPARE_POLICIES) {
+    return res.status(422).json({ success: false, error: `Select between 1 and ${MAX_COMPARE_POLICIES} policies.` });
+  }
+  const policies = await Policy.find({ policyId: { $in: policyIds }, indexed: true });
+  const notReady = policyIds.filter((id) => !policies.some((p) => p.policyId === id));
+  if (notReady.length) {
+    return res.status(422).json({ success: false, error: `Policy not found or not indexed: ${notReady.join(", ")}` });
+  }
+
+  const results = await Promise.all(
+    policies.map(async (policy) => {
+      try {
+        const r = await evaluatePolicy({
+          claim, policyId: policy.policyId, denialInfo: analysis.denialInfo, clinicalEvidence: analysis.clinicalEvidence,
+        });
+        const counts = { MATCH: 0, PARTIAL: 0, NOT_FOUND: 0, CONFLICT: 0 };
+        r.matchedRequirements.forEach((m) => { counts[m.status] = (counts[m.status] || 0) + 1; });
+        return {
+          policyId: policy.policyId,
+          policyName: policy.policyName,
+          payer: policy.payer,
+          appealability: r.appealability,
+          matchedRequirements: r.matchedRequirements,
+          counts,
+          topSection: r.policySections[0] ? { section: r.policySections[0].section, page: r.policySections[0].page } : null,
+        };
+      } catch (err) {
+        return { policyId: policy.policyId, policyName: policy.policyName, payer: policy.payer, error: err.message };
+      }
+    })
+  );
+
+  results.sort((a, b) => (b.appealability?.score ?? -1) - (a.appealability?.score ?? -1));
+  res.json({ success: true, data: { claimId: claim.claimId, currentPolicyId: analysis.policyId, results } });
+});
+
+const MAX_QUESTION_LENGTH = 1000;
+
+const chatWithClaim = asyncHandler(async (req, res) => {
+  const question = typeof req.body.question === "string" ? req.body.question.trim() : "";
+  if (!question || question.length > MAX_QUESTION_LENGTH) {
+    return res.status(422).json({ success: false, error: `Ask a question of 1-${MAX_QUESTION_LENGTH} characters.` });
+  }
+  const claim = await Claim.findOne({ claimId: req.params.id, deletedAt: null });
+  if (!claim) return res.status(404).json({ success: false, error: "Claim not found." });
+
+  const analysis = await Analysis.findOne({ claimId: claim.claimId });
+  const policyId = await resolvePolicyId(claim, analysis);
+  if (!policyId) {
+    return res.status(422).json({ success: false, error: `No indexed policy found for payer "${claim.payer}".` });
+  }
+
+  const history = (Array.isArray(req.body.history) ? req.body.history : [])
+    .filter((t) => t && ["user", "assistant"].includes(t.role) && typeof t.content === "string")
+    .slice(-6)
+    .map((t) => ({ role: t.role, content: t.content.slice(0, 4000) }));
+
+  const answer = await ai.claimChat({
+    policyId,
+    question,
+    claim: claim.toObject(),
+    matchedRequirements: analysis?.matchedRequirements || [],
+    history,
+  });
+  res.json({ success: true, data: answer });
+});
+
+module.exports = { analyzeClaim, getAnalysis, comparePolicies, chatWithClaim };

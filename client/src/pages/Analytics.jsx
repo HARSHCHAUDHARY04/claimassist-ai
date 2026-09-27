@@ -4,10 +4,10 @@ import { motion } from "framer-motion";
 import DashboardLayout from "../layouts/DashboardLayout";
 import StatCard from "../components/StatCard";
 import { SkeletonStatCard, SkeletonCard } from "../components/Skeletons";
-import { ChartCard, DenialCodeDistributionChart, RecoveryByMonthChart, AppealsOverTimeChart, ClaimsByStatusChart } from "../components/charts/ChartComponents";
+import { ChartCard, DenialCodeDistributionChart, RecoveryByMonthChart, AppealsOverTimeChart, ClaimsByStatusChart, WinRateChart } from "../components/charts/ChartComponents";
 import api, { errorMessage } from "../services/api";
 import { useToast } from "../context/ToastContext";
-import { DollarSign, TrendingUp, FileCheck2, CheckCircle2, Download, Loader2 } from "lucide-react";
+import { DollarSign, TrendingUp, FileCheck2, CheckCircle2, Download, Loader2, Trophy, BadgeDollarSign, Hourglass, Target } from "lucide-react";
 
 export default function Analytics() {
   const [stats, setStats] = useState(null);
@@ -79,6 +79,8 @@ export default function Analytics() {
         <StatCard label="Appeals Approved" value={stats.appealsApproved} icon={CheckCircle2} accent="green" onClick={() => navigate("/appeals?status=APPROVED")} />
       </div>
 
+      <OutcomeSection outcomes={stats.outcomes} onViewAppeals={() => navigate("/appeals")} />
+
       <div className="grid lg:grid-cols-2 gap-5">
         {[
           {
@@ -102,6 +104,53 @@ export default function Analytics() {
         ))}
       </div>
     </DashboardLayout>
+  );
+}
+
+function OutcomeSection({ outcomes, onViewAppeals }) {
+  if (!outcomes) return null;
+  const hasDecided = outcomes.decided > 0;
+  return (
+    <section className="mb-6" aria-labelledby="outcomes-heading">
+      <div className="flex items-baseline justify-between mb-3">
+        <h2 id="outcomes-heading" className="text-sm font-semibold text-ink-900 dark:text-white">Appeal Outcomes</h2>
+        <p className="text-xs text-ink-400 dark:text-slate-400">Recorded from payer decisions on submitted appeals</p>
+      </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+        <StatCard
+          label="Win Rate"
+          value={hasDecided ? `${outcomes.winRate}%` : "—"}
+          sub={hasDecided ? `${outcomes.won + outcomes.partial} of ${outcomes.decided} decided` : "No decisions yet"}
+          icon={Trophy}
+          accent="green"
+          animateValue={false}
+        />
+        <StatCard label="Recovered" value={outcomes.totalRecovered} prefix="$" icon={BadgeDollarSign} accent="green" />
+        <StatCard
+          label="Recovery Rate"
+          value={outcomes.recoveryRate != null ? `${outcomes.recoveryRate}%` : "—"}
+          sub="Recovered ÷ billed, decided appeals"
+          icon={Target}
+          accent="brand"
+          animateValue={false}
+        />
+        <StatCard label="Awaiting Payer" value={outcomes.pending} icon={Hourglass} accent="amber" onClick={onViewAppeals} />
+      </div>
+      {hasDecided ? (
+        <div className="grid lg:grid-cols-2 gap-5">
+          <ChartCard title="Win Rate by Denial Code" sub="Hover a bar for sample size">
+            <WinRateChart data={outcomes.byDenialCode} />
+          </ChartCard>
+          <ChartCard title="Win Rate by Appealability" sub="Does the pre-submission score predict outcomes?">
+            <WinRateChart data={outcomes.byClassification} />
+          </ChartCard>
+        </div>
+      ) : (
+        <div className="card p-6 text-center text-sm text-ink-400 dark:text-slate-400">
+          No payer decisions recorded yet. On an approved appeal's review screen, mark it submitted and then record the outcome.
+        </div>
+      )}
+    </section>
   );
 }
 

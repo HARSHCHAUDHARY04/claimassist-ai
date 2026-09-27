@@ -77,3 +77,28 @@ class GeneratePacketRequest(BaseModel):
     appealability: Dict[str, Any]
     reviewerStatus: Optional[str] = "Pending Review"
     outputFileName: Optional[str] = None
+
+
+class ParseClaimsBatchRequest(BaseModel):
+    filePath: str
+    fileType: Optional[str] = None  # csv | json
+
+
+class GapAdviceRequest(BaseModel):
+    matchedRequirements: List[Dict[str, Any]]
+    clinicalEvidence: Dict[str, Any] = {}
+    denialCodeKnown: bool = True
+    denialInfo: Optional[Dict[str, Any]] = None
+
+
+class ChatTurn(BaseModel):
+    role: str  # user | assistant
+    content: str
+
+
+class ClaimChatRequest(BaseModel):
+    policyId: str
+    question: str
+    claim: Dict[str, Any] = {}
+    matchedRequirements: List[Dict[str, Any]] = []
+    history: List[ChatTurn] = []

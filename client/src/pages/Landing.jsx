@@ -15,6 +15,7 @@ import {
   Link2,
 } from "lucide-react";
 import ScoreGauge from "../components/ScoreGauge";
+import { POLICY_NAVIGATOR_URL } from "../utils/links";
 
 const ICON_STYLES = {
   brand: "bg-brand-50 text-brand-600 dark:bg-brand-950 dark:text-brand-400",
@@ -263,6 +264,17 @@ export default function Landing() {
       <footer className="border-t border-surface-border dark:border-slate-800 py-6 text-center text-xs text-ink-400 dark:text-slate-500">
         ClaimAssist AI is an educational prototype. It does not provide legal or medical advice and
         does not connect to real healthcare or insurance systems.
+        <div className="mt-2">
+          Looking for an insurance policy?{" "}
+          <a
+            href={POLICY_NAVIGATOR_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-brand-600 dark:text-brand-400 hover:underline"
+          >
+            Try AI Policy Navigator
+          </a>
+        </div>
       </footer>
     </div>
   );

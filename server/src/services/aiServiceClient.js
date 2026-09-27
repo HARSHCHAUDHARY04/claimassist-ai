@@ -27,6 +27,7 @@ async function call(method, path, payload) {
 
 module.exports = {
   parseClaim: (payload) => call("post", "/parse-claim", payload),
+  parseClaimsBatch: (payload) => call("post", "/parse-claims-batch", payload),
   getDenialCode: (code) => client.get(`/denial-codes/${encodeURIComponent(code)}`).then((r) => r.data.data),
   extractClinicalEvidence: (payload) => call("post", "/extract-clinical-evidence", payload),
   indexPolicy: (payload) => call("post", "/index-policy", payload),
@@ -36,4 +37,6 @@ module.exports = {
   scoreAppealability: (payload) => call("post", "/score-appealability", payload),
   generateAppeal: (payload) => call("post", "/generate-appeal", payload),
   generatePacket: (payload) => call("post", "/generate-packet", payload),
+  gapAdvice: (payload) => call("post", "/gap-advice", payload),
+  claimChat: (payload) => call("post", "/claim-chat", payload),
 };

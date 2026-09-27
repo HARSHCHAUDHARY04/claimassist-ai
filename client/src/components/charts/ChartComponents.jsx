@@ -160,3 +160,34 @@ export function AppealsOverTimeChart({ data }) {
     </ResponsiveContainer>
   );
 }
+
+// Win rate (%) per group, with the number of decided appeals in the tooltip
+// so a 100% bar built on one appeal isn't mistaken for a trend.
+export function WinRateChart({ data, labelKey = "key" }) {
+  const theme = useChartTheme();
+  const rows = data.map((d) => ({ ...d, label: d[labelKey] }));
+  return (
+    <ResponsiveContainer width="100%" height="100%">
+      <BarChart data={rows} margin={{ bottom: 12 }}>
+        <CartesianGrid strokeDasharray="3 3" stroke={theme.grid} vertical={false} />
+        <XAxis dataKey="label" tick={{ fontSize: 11, fill: theme.tick }} stroke={theme.axisLine} interval={0} />
+        <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: theme.tick }} stroke={theme.axisLine} tickFormatter={(v) => `${v}%`} />
+        <Tooltip
+          cursor={{ fill: theme.cursorFill }}
+          content={({ active, payload, label }) =>
+            active && payload?.length ? (
+              <div className="rounded-lg border border-surface-border dark:border-slate-700 bg-white dark:bg-slate-800 shadow-lg px-3 py-2 text-xs">
+                <p className="font-medium text-ink-900 dark:text-white mb-1">{label}</p>
+                <p className="text-ink-700 dark:text-slate-300">Win rate: <span className="font-medium">{payload[0].value}%</span></p>
+                <p className="text-ink-500 dark:text-slate-400">
+                  {payload[0].payload.wins} won of {payload[0].payload.decided} decided · ${Number(payload[0].payload.recovered || 0).toLocaleString()} recovered
+                </p>
+              </div>
+            ) : null
+          }
+        />
+        <Bar dataKey="winRate" fill="#16a34a" radius={[4, 4, 0, 0]} maxBarSize={48} />
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}

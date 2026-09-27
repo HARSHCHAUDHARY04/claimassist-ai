@@ -78,6 +78,9 @@ def build_appeal_draft(
         else ["- None identified. All extracted policy requirements have supporting documentation."]
     )
 
+    strategy = (denial_info.get("appealStrategy") or "").strip()
+    basis_section = f"\nBASIS FOR APPEAL\n{strategy}\n" if strategy else ""
+
     letter = f"""{DRAFT_LABEL}
 
 Date: {today}
@@ -96,7 +99,7 @@ which was denied under code {denial_info.get('code', 'N/A')} ({denial_info.get('
 
 SUMMARY OF DENIAL
 The claim was denied on the basis that {denial_info.get('explanation', 'the stated reason was not met')}.
-
+{basis_section}
 CLINICAL JUSTIFICATION
 {chr(10).join(clinical_justification_lines)}
 

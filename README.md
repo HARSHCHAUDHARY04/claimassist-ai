@@ -26,10 +26,20 @@ a reviewer approves/rejects and can download as a PDF packet.
 
 ## 2. Features
 
-- **Claim parsing** — PDF/TXT/CSV/JSON upload with regex-based structured field extraction and a
-  manual-correction path when extraction confidence is low.
-- **Denial code analysis** — a small demo CARC/RARC-style dictionary (CO-16, CO-18, CO-29, CO-45,
-  CO-50, CO-96, CO-97, PR-1, PR-2) with graceful handling of unknown codes.
+- **Claim parsing** — PDF/TXT/CSV/JSON or scanned-image upload with regex-based structured field
+  extraction and a manual-correction path when extraction confidence is low.
+- **Grounded LLM extraction fallback** — when regex misses fields, a live LLM may fill them, but
+  every value must be found in the source text (`grounding.py`) or it is rejected and reported.
+  For clinical notes the LLM only *locates* verbatim quotes; values are still derived from those
+  quotes by deterministic rules. Each claim field records whether it came from `regex`, `llm`, or
+  `heuristic`.
+- **OCR** — scanned PDF pages (no usable text layer) and PNG/JPG/TIFF uploads are OCR'd with
+  Tesseract. `GET /health` on the AI service reports whether OCR is available.
+- **Denial code analysis** — a demo CARC/RARC-style dictionary of 22 codes (CO-4, CO-11, CO-16,
+  CO-18, CO-22, CO-27, CO-29, CO-45, CO-50, CO-96, CO-97, CO-109, CO-119, CO-151, CO-167, CO-197,
+  CO-236, CO-252, PR-1, PR-2, PR-3, PR-204, OA-23) with, for each: typical resolution (appeal vs.
+  corrected claim), recommended next step, documents to gather, and an appeal strategy that leads
+  the generated letter. Unknown codes are handled gracefully.
 - **Policy library + real RAG** — PDF/TXT policies are chunked (respecting section/page structure),
   embedded with Sentence-Transformers, and indexed in FAISS by default (or Qdrant Cloud, if
   configured). Retrieval returns citation-ready
@@ -47,8 +57,26 @@ a reviewer approves/rejects and can download as a PDF packet.
   inline citations; unmatched requirements explicitly say *"Documentation not found in the provided
   records."* Swappable LLM backend (deterministic mock by default; Google Gemini or Anthropic
   Claude optional).
+- **Fix-the-gaps checklist** — every `NOT_FOUND`/`PARTIAL` requirement gets a list of documents
+  that would satisfy it and the appealability score it would reach if resolved (computed with the
+  real scoring function), ranked by score gain.
+- **Ask AI (claim chat)** — Q&A over the claim's indexed policy and analysis. Every answer cites its
+  sources; citations the model invents are stripped. Offline (mock) mode answers extractively.
+- **Multi-policy comparison** — score the claim's clinical evidence against up to four payers'
+  policies side by side.
 - **Appeal Review screen** — split-screen review with Regenerate / Edit / Approve / Reject /
-  Download PDF.
+  Download PDF, plus **version history** with a word-level diff against the current letter and
+  one-click restore (restores are themselves undoable).
+- **Appeal deadline tracking** — the filing deadline is computed from the denial date (or,
+  conservatively, the date of service) and a per-claim payer window (default 180 days). Deadlines
+  show on the claim, the Claims list, and the Dashboard; a background job notifies users once when
+  a claim is within 14 days and again if it goes overdue.
+- **Outcome tracking** — after approval, mark an appeal submitted, then record Won / Partially won
+  (with amount) / Denial upheld. Analytics shows win rate, recovered dollars, win rate by denial
+  code, and win rate by appealability class (does the score predict outcomes?).
+- **Batch import & triage** — upload a CSV/JSON of many denied claims; they're ranked by estimated
+  recoverable dollars (denial-code overturn prior × amount, replaced by the appealability score once
+  analyzed). A sample file is at `data/demo/claims/batch_claims.csv`.
 - **Appeal Packet PDF** — a professional, multi-section PDF (claim summary → denial analysis →
   policy requirements → clinical evidence → generated appeal → evidence & citations).
 - **Dashboard & Analytics** — claims/denials/appeals/recovery stats with Recharts visualizations.
@@ -217,7 +245,14 @@ reviewer@claimassist.demo / Demo1234!   (Reviewer)
    tabs.
 6. Click **Generate Appeal** to draft a cited appeal letter.
 7. On the **Appeal Review** screen: review, edit if needed, **Approve** or **Reject**, then
-   **Download PDF** for the full appeal packet.
+   **Download PDF** for the full appeal packet. Open **Version history** (clock icon) to diff or
+   restore earlier drafts.
+8. Once approved, use **Payer Outcome** to mark the appeal submitted and later record the result;
+   the Analytics page picks it up.
+9. Try **Ask AI** and **Compare Policies** on the claim, and the **Fix the Gaps** checklist on the
+   AI Analysis tab.
+10. On **Claims**, click **Batch Import (CSV)** and choose `data/demo/claims/batch_claims.csv` to see
+    batch triage (two rows are intentionally invalid to show skip reporting).
 
 ## 9. API Documentation
 
@@ -228,15 +263,18 @@ reviewer@claimassist.demo / Demo1234!   (Reviewer)
 | POST | `/auth/login` | Log in, returns JWT |
 | GET | `/auth/me` | Current user |
 | POST | `/claims/demo` | Load the synthetic demo case |
-| POST | `/claims/upload` | Upload + parse a claim/EOB file |
+| POST | `/claims/upload` | Upload + parse a claim/EOB file (PDF/TXT/CSV/JSON/image) |
+| POST | `/claims/batch-upload` | Import many claims from CSV/JSON, ranked by priority |
 | POST | `/claims` | Create a claim |
-| GET | `/claims` | List claims |
+| GET | `/claims` | List claims (`sort=recent\|priority\|amount`) |
 | GET | `/claims/:id` | Get a claim |
 | PUT | `/claims/:id` | Update a claim |
 | DELETE | `/claims/:id` | Delete a claim |
 | POST | `/claims/:id/analyze` | Run the full AI pipeline |
 | GET | `/claims/:id/analysis` | Get stored analysis |
 | POST | `/claims/:id/generate-appeal` | Generate the appeal letter |
+| POST | `/claims/:id/chat` | Ask a cited question about the claim |
+| POST | `/claims/:id/compare-policies` | Score the claim against several policies |
 | POST | `/policies/upload` | Upload a policy document |
 | POST | `/policies/index-text` | Index a policy from raw text (used by demo mode) |
 | POST | `/policies/:id/index` | Index an uploaded policy file |
@@ -249,13 +287,15 @@ reviewer@claimassist.demo / Demo1234!   (Reviewer)
 | PUT | `/appeals/:id` | Edit appeal content |
 | POST | `/appeals/:id/approve` | Approve/reject an appeal |
 | GET | `/appeals/:id/pdf` | Download the appeal packet PDF |
+| POST | `/appeals/:id/versions/:index/restore` | Restore an earlier letter version |
+| POST | `/appeals/:id/outcome` | Record payer outcome (PENDING/WON/PARTIAL/LOST) |
 | GET | `/dashboard/stats` | Dashboard/analytics stats |
 
 ### Python AI Service (`/ai`)
 `POST /parse-claim` · `POST /extract-clinical-evidence` · `POST /index-policy` ·
 `POST /retrieve-policy` · `POST /extract-requirements` · `POST /match-evidence` ·
 `POST /score-appealability` · `POST /generate-appeal` · `POST /generate-packet` ·
-`GET /denial-codes/{code}`
+`GET /denial-codes/{code}` · `POST /parse-claims-batch` · `POST /gap-advice` · `POST /claim-chat`
 
 Interactive docs available at `http://localhost:8000/docs` while the AI service is running.
 
@@ -267,23 +307,30 @@ Interactive docs available at `http://localhost:8000/docs` while the AI service 
 ## 11. Project Limitations
 
 - Uses only synthetic/demo data; not connected to any real EHR, clearinghouse, or payer system.
-- Claim/clinical extraction is regex/rule-based rather than a full NLP pipeline — reliable for the
-  structured demo documents, less so for arbitrary real-world formats.
+- Claim/clinical extraction is regex/rule-based first. The grounded LLM fallback only runs with a
+  live LLM provider; in mock mode, unlabeled documents get simple pattern heuristics.
 - The default LLM provider is a deterministic mock (no external API calls); set
   `LLM_PROVIDER=gemini` with a `LLM_API_KEY` to have Google Gemini polish the already
   evidence-grounded draft, or `LLM_PROVIDER=anthropic` to use a Claude model instead.
-- No OCR — scanned/image-only PDFs are not supported.
+- OCR needs the Tesseract binary (installed in the AI service Docker image; install it locally with
+  `brew install tesseract` / `apt install tesseract-ocr`). Accuracy depends on scan quality.
+- Denial-code overturn priors and deadline windows are illustrative defaults, not payer data.
 - Vector indexes are stored on local disk (FAISS) by default; a managed Qdrant Cloud backend is
   available via `VECTOR_STORE=qdrant` for a hosted alternative.
 - Authentication is a simple two-role (Admin/Reviewer) JWT scheme, not enterprise RBAC/SSO.
 
 ## 12. Future Improvements
 
-- OCR support for scanned documents.
-- Multi-payer / multi-policy comparison in a single analysis.
 - Fine-grained audit trail and e-signature on appeal approval.
 - Real payer API integrations (would require moving well beyond prototype scope).
 - Configurable requirement-matching rules per policy type.
+
+## 13. Related Projects
+
+- **[AI Policy Navigator](https://ai-policy-navigator.vercel.app/)** — a companion project that helps
+  individuals find, search, and compare insurance policies with AI-powered recommendations. Use it
+  to discover a suitable policy; use ClaimAssist AI to analyze denials and appeal against one.
+  It's linked from the ClaimAssist sidebar, the Policy Library page, and the landing page footer.
 
 ---
 

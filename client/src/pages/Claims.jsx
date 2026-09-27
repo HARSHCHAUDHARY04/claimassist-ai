@@ -1,9 +1,11 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Upload, Eye, Sparkles, FileSearch, AlertCircle, FileText, X, Trash2, Download, Loader2 } from "lucide-react";
+import { Upload, Eye, Sparkles, FileSearch, AlertCircle, FileText, X, Trash2, Download, Loader2, Layers, ArrowDownWideNarrow } from "lucide-react";
 import DashboardLayout from "../layouts/DashboardLayout";
 import StatusBadge from "../components/StatusBadge";
+import DeadlineBadge from "../components/DeadlineBadge";
+import BatchUploadResults from "../components/BatchUploadResults";
 import SearchFilter from "../components/SearchFilter";
 import Pagination from "../components/Pagination";
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -22,6 +24,15 @@ const STATUS_OPTIONS = [
   "UNDER_REVIEW",
   "APPROVED",
   "REJECTED",
+  "APPEAL_SUBMITTED",
+  "RECOVERED",
+  "DENIAL_UPHELD",
+];
+
+const SORT_OPTIONS = [
+  { value: "recent", label: "Newest first" },
+  { value: "priority", label: "Highest priority" },
+  { value: "amount", label: "Largest amount" },
 ];
 
 export default function Claims() {
@@ -31,6 +42,9 @@ export default function Claims() {
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get("q") || "");
   const [statusFilter, setStatusFilter] = useState(() => searchParams.get("status") || "");
   const [appealabilityFilter, setAppealabilityFilter] = useState(() => searchParams.get("appealability") || "");
+  const [sort, setSort] = useState(() => searchParams.get("sort") || "recent");
+  const [batchUploading, setBatchUploading] = useState(false);
+  const [batchResult, setBatchResult] = useState(null);
 
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -42,6 +56,7 @@ export default function Claims() {
   const [deleting, setDeleting] = useState(false);
 
   const fileInput = useRef(null);
+  const batchInput = useRef(null);
   const navigate = useNavigate();
   const toast = useToast();
   const { user } = useAuth();
@@ -54,6 +69,7 @@ export default function Claims() {
       if (searchQuery) params.set("q", searchQuery);
       if (statusFilter) params.set("status", statusFilter);
       if (appealabilityFilter) params.set("appealability", appealabilityFilter);
+      if (sort !== "recent") params.set("sort", sort);
 
       const res = await api.get(`/claims?${params.toString()}`);
       setClaims(res.data.data);
@@ -63,7 +79,7 @@ export default function Claims() {
     } catch (err) {
       setError(errorMessage(err));
     }
-  }, [searchQuery, statusFilter, appealabilityFilter]);
+  }, [searchQuery, statusFilter, appealabilityFilter, sort]);
 
   useEffect(() => {
     loadClaims(1, pagination.limit);
@@ -124,6 +140,33 @@ export default function Claims() {
       setPendingFile(null);
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function handleBatchUpload(file) {
+    if (!file) return;
+    setBatchUploading(true);
+    setError("");
+    const formData = new FormData();
+    formData.append("file", file);
+    try {
+      const res = await api.post("/claims/batch-upload", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      const result = res.data.data;
+      setBatchResult(result);
+      if (result.created.length) {
+        toast.success(`Imported ${result.created.length} claim${result.created.length === 1 ? "" : "s"}.`);
+        setSort("priority");
+      } else {
+        toast.info("No new claims were imported. See the skipped rows below.");
+      }
+    } catch (err) {
+      toast.error(errorMessage(err));
+      setError(errorMessage(err));
+    } finally {
+      setBatchUploading(false);
+      if (batchInput.current) batchInput.current.value = "";
     }
   }
 
@@ -188,21 +231,49 @@ export default function Claims() {
                 <p className="text-sm font-medium text-ink-900 dark:text-white">
                   {dragOver ? "Drop it right here" : "Drag & drop a denied claim / EOB file"}
                 </p>
-                <p className="text-xs text-ink-400 dark:text-slate-400 mt-1 mb-3">Supported formats: PDF, TXT, CSV, JSON</p>
-                <button className="btn-secondary" onClick={() => fileInput.current?.click()}>
-                  Browse Files
-                </button>
+                <p className="text-xs text-ink-400 dark:text-slate-400 mt-1 mb-3">
+                  Supported formats: PDF, TXT, CSV, JSON, or a scanned image (PNG, JPG, TIFF)
+                </p>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <button className="btn-secondary" onClick={() => fileInput.current?.click()}>
+                    Browse Files
+                  </button>
+                  <button
+                    className="btn-secondary"
+                    onClick={() => batchInput.current?.click()}
+                    disabled={batchUploading}
+                    title="Import many denied claims from one CSV or JSON file"
+                  >
+                    {batchUploading ? <Loader2 size={15} className="animate-spin" /> : <Layers size={15} />}
+                    {batchUploading ? "Importing…" : "Batch Import (CSV)"}
+                  </button>
+                </div>
               </motion.div>
             )}
           </AnimatePresence>
           <input
             ref={fileInput}
             type="file"
-            accept=".pdf,.txt,.csv,.json"
+            accept=".pdf,.txt,.csv,.json,.png,.jpg,.jpeg,.tif,.tiff"
             className="hidden"
             onChange={(e) => handleUpload(e.target.files[0])}
           />
+          <input
+            ref={batchInput}
+            type="file"
+            accept=".csv,.json"
+            className="hidden"
+            onChange={(e) => handleBatchUpload(e.target.files[0])}
+          />
         </motion.div>
+      )}
+
+      {batchResult && (
+        <BatchUploadResults
+          result={batchResult}
+          onOpenClaim={(claimId) => navigate(`/claims/${claimId}`)}
+          onClose={() => setBatchResult(null)}
+        />
       )}
 
       {error && (
@@ -229,6 +300,13 @@ export default function Claims() {
             }}
           />
         </div>
+        <label className="flex items-center gap-1.5 shrink-0 self-start sm:self-center text-xs text-ink-500 dark:text-slate-400">
+          <ArrowDownWideNarrow size={14} />
+          <span className="sr-only">Sort claims</span>
+          <select value={sort} onChange={(e) => setSort(e.target.value)} className="input py-1.5 text-xs w-auto cursor-pointer h-10">
+            {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        </label>
         <button
           onClick={handleExportCSV}
           disabled={exporting}
@@ -242,7 +320,7 @@ export default function Claims() {
 
 
       <div className="card overflow-x-auto">
-        <table className="w-full text-sm min-w-[960px]">
+        <table className="w-full text-sm min-w-[1120px]">
           <thead>
             <tr className="border-b border-surface-border dark:border-slate-800 bg-surface-muted dark:bg-slate-800/60 text-left text-xs text-ink-500 dark:text-slate-400 uppercase tracking-wide">
               <th className="px-4 py-3 font-medium">Claim ID</th>
@@ -253,15 +331,17 @@ export default function Claims() {
               <th className="px-4 py-3 font-medium">Denied Amount</th>
               <th className="px-4 py-3 font-medium">Status</th>
               <th className="px-4 py-3 font-medium">Appealability</th>
+              <th className="px-4 py-3 font-medium" title="Estimated recoverable amount: overturn likelihood × denied amount">Priority</th>
+              <th className="px-4 py-3 font-medium">Appeal Due</th>
               <th className="px-4 py-3 font-medium">Created</th>
               <th className="px-4 py-3 font-medium text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
-            {claims === null && <SkeletonTable rows={5} cols={10} />}
+            {claims === null && <SkeletonTable rows={5} cols={12} />}
             {claims?.length === 0 && (
               <tr>
-                <td colSpan={10} className="px-4 py-14 text-center">
+                <td colSpan={12} className="px-4 py-14 text-center">
                   <FileText size={28} className="mx-auto text-ink-400/50 dark:text-slate-600 mb-2" />
                   <p className="text-ink-400 dark:text-slate-400 text-sm">No claims found matching your criteria.</p>
                 </td>
@@ -286,6 +366,17 @@ export default function Claims() {
                   <td className="px-4 py-3 whitespace-nowrap"><StatusBadge status={c.status} /></td>
                   <td className="px-4 py-3 whitespace-nowrap">
                     {c.appealabilityClassification ? <StatusBadge status={c.appealabilityClassification} /> : "—"}
+                  </td>
+                  <td
+                    className="px-4 py-3 text-ink-700 dark:text-slate-300 whitespace-nowrap tabular-nums"
+                    title={c.priorityBasis === "appealability" ? "Based on appealability score" : "Based on denial code (not yet analyzed)"}
+                  >
+                    ${(c.priorityScore || 0).toLocaleString()}
+                    {c.priorityBasis !== "appealability" && <span className="text-ink-400 dark:text-slate-500"> est.</span>}
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <DeadlineBadge deadline={c.deadline} date={c.appealDeadline} />
+                    {(!c.deadline || ["closed", "unknown"].includes(c.deadline.level)) && <span className="text-ink-400 dark:text-slate-500">—</span>}
                   </td>
                   <td className="px-4 py-3 text-ink-500 dark:text-slate-400 whitespace-nowrap">{new Date(c.createdAt).toLocaleDateString()}</td>
                   <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>

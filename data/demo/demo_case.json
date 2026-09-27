@@ -16,6 +16,7 @@
     "denialReason": "Medical Necessity",
     "amount": 2400,
     "dateOfService": "2026-07-29",
+    "denialDate": "2026-08-08",
     "provider": "Dr. Sarah Mitchell, MD - Orthopedic Spine Center",
     "eobExplanation": "The submitted documentation does not sufficiently establish medical necessity for the requested lumbar spine MRI under the member's plan policy.",
     "status": "UPLOADED"

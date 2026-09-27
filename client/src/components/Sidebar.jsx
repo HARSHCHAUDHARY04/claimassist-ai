@@ -1,10 +1,11 @@
 import React from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
-  LayoutDashboard, FileText, BookOpen, Stethoscope, FileCheck2, BarChart3, Settings, ShieldCheck, X, Shield, Users,
+  LayoutDashboard, FileText, BookOpen, Stethoscope, FileCheck2, BarChart3, Settings, ShieldCheck, X, Shield, Users, Compass, ExternalLink,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "../context/AuthContext";
+import { POLICY_NAVIGATOR_URL } from "../utils/links";
 
 const NAV_ITEMS = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -62,6 +63,17 @@ export default function Sidebar({ open, onClose }) {
             </NavLink>
           );
         })}
+        <a
+          href={POLICY_NAVIGATOR_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={onClose}
+          className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors text-ink-500 dark:text-slate-400 hover:bg-surface-muted dark:hover:bg-slate-800 hover:text-ink-900 dark:hover:text-white"
+        >
+          <Compass size={17} />
+          <span>AI Policy Navigator</span>
+          <ExternalLink size={12} className="ml-auto opacity-60" />
+        </a>
       </nav>
       <div className="p-4 border-t border-surface-border dark:border-slate-800">
         <p className="text-[11px] leading-4 text-ink-400 dark:text-slate-500">
