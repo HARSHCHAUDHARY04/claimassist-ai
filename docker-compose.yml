@@ -30,6 +30,7 @@ services:
       - VECTOR_INDEX_DIR=/app/storage/indexes
       - PACKET_OUTPUT_DIR=/app/storage/packets
       - ALLOWED_ORIGIN=http://localhost:5001
+      - AI_SERVICE_TOKEN=${AI_SERVICE_TOKEN:-}
     volumes:
       - ai-storage:/app/storage
     networks:
@@ -56,6 +57,7 @@ services:
       - MONGO_URI=mongodb://mongodb:27017/claimassist
       - JWT_SECRET=${JWT_SECRET:-dev-secret-claim-assist-key-change-in-prod}
       - AI_SERVICE_URL=http://ai-service:8000
+      - AI_SERVICE_TOKEN=${AI_SERVICE_TOKEN:-}
       - CLIENT_ORIGIN=${CLIENT_ORIGIN:-http://localhost:5173}
     networks:
       - claimassist-net

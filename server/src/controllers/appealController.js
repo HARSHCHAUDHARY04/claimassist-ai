@@ -43,6 +43,7 @@ const generateAppeal = asyncHandler(async (req, res) => {
     complianceScore: analysis.appealability.score,
     status: "DRAFT",
     generatedAt: new Date(),
+    generatedBy: req.user?.id || null,
     // A regenerated draft starts a fresh review/submission cycle.
     submittedAt: null,
     outcome: null,
@@ -213,6 +214,14 @@ const approveAppeal = asyncHandler(async (req, res) => {
   if (existing.outcome) {
     return res.status(422).json({ success: false, error: "This appeal was already submitted to the payer. Regenerate it to start a new review." });
   }
+  // Separation of duties: whoever generated the draft can't sign it off.
+  if (status === "APPROVED" && existing.generatedBy && String(existing.generatedBy) === String(req.user?.id)) {
+    await logAudit({ req, action: "APPEAL_SELF_APPROVAL_BLOCKED", resource: "Appeal", resourceId: existing._id.toString() });
+    return res.status(403).json({
+      success: false,
+      error: "You generated this appeal, so another user must approve it (separation of duties).",
+    });
+  }
 
   const appeal = await Appeal.findByIdAndUpdate(
     req.params.id,
@@ -266,6 +275,7 @@ const downloadPacket = asyncHandler(async (req, res) => {
 
   const fileResponse = await axios.get(`${AI_SERVICE_URL}/ai/packet/${packet.fileName}`, {
     responseType: "stream",
+    headers: ai.internalHeaders(),
   });
 
   res.setHeader("Content-Type", "application/pdf");

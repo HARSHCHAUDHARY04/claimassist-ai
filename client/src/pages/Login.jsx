@@ -9,7 +9,7 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:5001
 
 export default function Login() {
   const [mode, setMode] = useState("login"); // login | register | forgot | reset
-  const [form, setForm] = useState({ name: "", email: "admin@claimassist.demo", password: "Demo1234!", role: "admin" });
+  const [form, setForm] = useState({ name: "", email: "admin@claimassist.demo", password: "Demo1234!" });
   const [forgotEmail, setForgotEmail] = useState("");
   const [resetToken, setResetToken] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -25,6 +25,12 @@ export default function Login() {
     const oauthError = params.get("oauth_error");
     const hashParams = new URLSearchParams(window.location.hash.slice(1));
     const oauthToken = hashParams.get("oauth_token");
+    const emailedResetToken = params.get("reset_token");
+    if (emailedResetToken) {
+      setMode("reset");
+      setResetToken(emailedResetToken);
+      window.history.replaceState({}, document.title, "/login");
+    }
     if (oauthError) setError(`Google sign-in failed: ${oauthError.replaceAll("_", " ")}.`);
     if (!oauthToken) return;
     completeOAuth(oauthToken)
@@ -49,7 +55,7 @@ export default function Login() {
         navigate("/dashboard");
       } else if (mode === "forgot") {
         const res = await api.post("/auth/forgot-password", { email: forgotEmail });
-        setInfoMessage(res.data.message || "Reset token generated. Check the server console.");
+        setInfoMessage(res.data.message || "If that email is registered, a reset link has been sent.");
         setMode("reset");
       } else if (mode === "reset") {
         if (newPassword !== confirmPassword) {
@@ -246,17 +252,9 @@ export default function Login() {
             )}
 
             {mode === "register" && (
-              <div>
-                <label className="label">Role</label>
-                <select
-                  className="input"
-                  value={form.role}
-                  onChange={(e) => setForm({ ...form, role: e.target.value })}
-                >
-                  <option value="admin">Admin / Billing Staff</option>
-                  <option value="reviewer">Reviewer</option>
-                </select>
-              </div>
+              <p className="text-xs text-ink-500">
+                New accounts start as <span className="font-medium">Reviewer</span>. An admin can promote you from the Users page.
+              </p>
             )}
 
             <motion.button whileTap={{ scale: 0.98 }} type="submit" disabled={loading} className="btn-primary w-full">

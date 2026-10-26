@@ -40,6 +40,8 @@ const AppealSchema = new mongoose.Schema(
     outcomeNotes: { type: String, default: "", maxlength: 2000 },
     outcomeRecordedAt: { type: Date, default: null },
     generatedAt: { type: Date, default: Date.now },
+    // Who generated the current draft. They may not approve it themselves.
+    generatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     reviewedAt: { type: Date, default: null },
     reviewerId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     pdfFileName: { type: String, default: null },

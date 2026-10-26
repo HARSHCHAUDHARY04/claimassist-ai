@@ -30,7 +30,7 @@ CONSERVATIVE_TREATMENT_PATTERNS = [
     (rf"({_WORD_NUM}\s*weeks?\s*of\s*physical\s*therapy)", "physical therapy"),
     (rf"(physical\s*therapy.{{0,40}}?{_WORD_NUM}\s*weeks?)", "physical therapy"),
     (r"(NSAID[S]?\b[^.]*)", "NSAID medication"),
-    (r"(home\s*exercise\s*program[^.]*)", "home exercise program"),
+    (r"(home\s*exercise\s*(?:program|plan)[^.]*)", "home exercise program"),
 ]
 FAILURE_KEYWORDS = [
     "did not provide sufficient improvement", "no significant improvement",
@@ -38,6 +38,28 @@ FAILURE_KEYWORDS = [
     "discontinued due to lack of efficacy",
 ]
 RECOMMENDATION_PATTERN = r"(?:physician\s*)?recommends?\s+([^.\n]+)"
+
+# Negation cues in the few words before a finding ("no weakness", "has not
+# failed", "denies numbness"). Checked only within the same sentence.
+NEGATION_CUE = re.compile(r"\b(no|not|denies|denied|without|negative\s+for|free\s+of)\b", re.IGNORECASE)
+NEGATION_WINDOW_WORDS = 6
+
+
+def _is_negated(text: str, start: int) -> bool:
+    """True if a negation cue appears within a few words before `start`, in the same sentence."""
+    sentence_start = max(text.rfind(".", 0, start), text.rfind("\n", 0, start)) + 1
+    preceding = text[sentence_start:start].split()[-NEGATION_WINDOW_WORDS:]
+    return bool(NEGATION_CUE.search(" ".join(preceding)))
+
+
+def _first_affirmed(pattern: str, pages: List[Dict[str, Any]]):
+    """Like _find_with_source, but skips matches that are negated."""
+    for page in pages:
+        page_text = _normalize_whitespace(page["text"])
+        for match in re.finditer(pattern, page_text, re.IGNORECASE):
+            if not _is_negated(page_text, match.start()):
+                return match, page["page"]
+    return None, None
 
 
 def _split_pages(text: str) -> List[Dict[str, Any]]:
@@ -85,11 +107,10 @@ def extract_clinical_evidence(text: str) -> Dict[str, Any]:
         "sources": {},
     }
 
-    lowered_full = text.lower()
-
     # Symptoms
     for kw in SYMPTOM_KEYWORDS:
-        if kw in lowered_full:
+        m, _ = _first_affirmed(re.escape(kw), pages)
+        if m:
             evidence["symptoms"].append(kw)
 
     # Severity
@@ -119,7 +140,7 @@ def extract_clinical_evidence(text: str) -> Dict[str, Any]:
 
     # Treatment failure
     for kw in FAILURE_KEYWORDS:
-        m, page = _find_with_source(re.escape(kw), pages)
+        m, page = _first_affirmed(re.escape(kw), pages)
         if m:
             evidence["treatment_failed"] = True
             evidence["sources"]["treatment_failed"] = {"snippet": kw, "page": page}

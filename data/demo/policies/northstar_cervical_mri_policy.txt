@@ -1,0 +1,42 @@
+NORTHSTAR HEALTH PLAN
+CLINICAL COVERAGE POLICY — MRI OF THE CERVICAL SPINE
+Policy Version: 2026.2
+Effective Date: 2026-02-01
+Payer: Northstar Health Plan
+Policy ID: NSH-MRI-CSPINE-2026
+
+--- PAGE 1 ---
+SECTION 1 — PURPOSE
+This policy describes when Northstar Health Plan considers Magnetic
+Resonance Imaging (MRI) of the cervical spine (CPT 72141) medically
+necessary for adult members with neck pain or cervical radiculopathy.
+
+SECTION 2 — DEFINITIONS
+Conservative care means non-surgical treatment such as physical therapy,
+a structured home exercise program, or pharmacologic therapy.
+
+--- PAGE 3 ---
+SECTION 3 — COVERAGE CRITERIA
+
+3.1 Duration of Symptoms
+Neck pain or radicular symptoms must have persisted for at least six (6)
+weeks before the imaging request, unless red-flag signs such as
+myelopathy, progressive weakness, or suspected infection are documented.
+
+3.2 Conservative Care
+The member must have completed physical therapy of at least four (4)
+weeks or a supervised home exercise program, together with a trial of
+pharmacologic therapy such as NSAIDs, unless contraindicated.
+
+3.3 Response to Treatment
+The record must show that conservative treatment failed to produce
+meaningful improvement in pain or function.
+
+--- PAGE 4 ---
+3.4 Ordering Physician Documentation
+The ordering physician must document the clinical rationale for advanced
+imaging and how the result will change the treatment plan.
+
+SECTION 4 — POLICY REVIEW
+This is a synthetic demonstration policy created for educational software
+testing. It does not represent an actual Northstar Health Plan policy.

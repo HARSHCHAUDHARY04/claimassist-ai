@@ -19,6 +19,8 @@ services:
         value: /app/storage/packets
       - key: ALLOWED_ORIGIN
         value: https://claimassist-server.onrender.com
+      - key: AI_SERVICE_TOKEN
+        generateValue: true
 
   - type: web
     name: claimassist-server
@@ -38,11 +40,20 @@ services:
         generateValue: true
       - key: AI_SERVICE_URL
         value: https://claimassist-ai-service.onrender.com
+      - key: AI_SERVICE_TOKEN
+        fromService:
+          type: web
+          name: claimassist-ai-service
+          envVarKey: AI_SERVICE_TOKEN
       - key: CLIENT_ORIGIN
         value: https://mini-project-tawny-one.vercel.app
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET
         sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        value: ClaimAssist AI <onboarding@resend.dev>
       - key: GOOGLE_CALLBACK_URL
         value: https://claimassist-server.onrender.com/api/auth/google/callback

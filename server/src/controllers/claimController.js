@@ -269,11 +269,17 @@ const deleteClaim = asyncHandler(async (req, res) => {
   res.json({ success: true, data: { deleted: true } });
 });
 
-const loadDemoCase = asyncHandler(async (req, res) => {
-  const bundlePath = path.join(DEMO_DIR, "demo_case.json");
-  if (!fs.existsSync(bundlePath)) {
-    return res.status(500).json({ success: false, error: "Demo data bundle not found on server." });
-  }
+// Demo bundles are data/demo/demo_case*.json. demo_case.json (the strong
+// CO-50 lumbar MRI case) sorts first and is the one the UI opens.
+function listDemoBundles() {
+  if (!fs.existsSync(DEMO_DIR)) return [];
+  return fs.readdirSync(DEMO_DIR)
+    .filter((f) => /^demo_case.*\.json$/.test(f))
+    .sort()
+    .map((f) => path.join(DEMO_DIR, f));
+}
+
+async function loadDemoBundle(bundlePath, req) {
   const bundle = JSON.parse(fs.readFileSync(bundlePath, "utf-8"));
 
   await Patient.findOneAndUpdate(
@@ -328,12 +334,26 @@ const loadDemoCase = asyncHandler(async (req, res) => {
   }
 
   await logAudit({ req, action: "DEMO_CASE_LOADED", resource: "Claim", resourceId: claim.claimId });
+  return { claim, policyId };
+}
+
+const loadDemoCase = asyncHandler(async (req, res) => {
+  const bundles = listDemoBundles();
+  if (bundles.length === 0) {
+    return res.status(500).json({ success: false, error: "Demo data bundle not found on server." });
+  }
+
+  const loaded = [];
+  for (const bundlePath of bundles) {
+    loaded.push(await loadDemoBundle(bundlePath, req));
+  }
 
   res.json({
     success: true,
     data: {
-      claim,
-      policyId,
+      claim: loaded[0].claim,
+      policyId: loaded[0].policyId,
+      claims: loaded.map((l) => l.claim.claimId),
     },
   });
 });

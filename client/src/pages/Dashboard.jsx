@@ -36,8 +36,12 @@ export default function Dashboard() {
     setLoadingDemo(true);
     try {
       const res = await api.post("/claims/demo");
-      const { claim } = res.data.data;
-      toast.success(`Demo case ${claim.claimId} loaded.`);
+      const { claim, claims = [] } = res.data.data;
+      toast.success(
+        claims.length > 1
+          ? `${claims.length} demo cases loaded (${claims.join(", ")}). Opening ${claim.claimId}.`
+          : `Demo case ${claim.claimId} loaded.`
+      );
       navigate(`/claims/${claim.claimId}`);
     } catch (err) {
       toast.error(errorMessage(err));

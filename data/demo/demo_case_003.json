@@ -1,0 +1,35 @@
+{
+  "patient": {
+    "patientId": "PT-10047",
+    "name": "Robert Chen",
+    "isSynthetic": true
+  },
+  "claim": {
+    "claimId": "CLM-2026-003",
+    "patientId": "PT-10047",
+    "patientName": "Robert Chen",
+    "payer": "Summit Care Insurance",
+    "procedure": "MRI Lumbar Spine",
+    "procedureCode": "CPT 72148",
+    "diagnosisCode": "M54.17",
+    "denialCode": "CO-197",
+    "denialReason": "Precertification/authorization absent",
+    "amount": 2650,
+    "dateOfService": "2026-08-20",
+    "denialDate": "2026-09-01",
+    "provider": "Dr. Priya Raman, MD - Summit Spine Associates",
+    "eobExplanation": "The MRI was performed before prior authorization was obtained.",
+    "status": "UPLOADED"
+  },
+  "policy": {
+    "policyName": "Summit Care - Lumbar Spine MRI UM Policy",
+    "payer": "Summit Care Insurance",
+    "policyType": "Prior Authorization",
+    "version": "2026.1",
+    "sourceFile": "summit_lumbar_mri_policy.txt"
+  },
+  "clinicalDocument": {
+    "title": "Patient Clinical Notes - Robert Chen",
+    "sourceFile": "robert_chen_clinical_notes.txt"
+  }
+}
