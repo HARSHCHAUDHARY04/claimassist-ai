@@ -1,3 +1,4 @@
+import hmac
 import logging
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -26,6 +27,21 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+INTERNAL_TOKEN = os.getenv("AI_SERVICE_TOKEN", "")
+
+
+@app.middleware("http")
+async def require_internal_token(request: Request, call_next):
+    # CORS only limits browsers; this shared secret stops anyone else from
+    # calling the AI endpoints directly. Only the Node backend knows it.
+    # Unset (local development) = open, so the service still runs standalone.
+    if INTERNAL_TOKEN and request.url.path.startswith("/ai"):
+        supplied = request.headers.get("x-internal-token", "")
+        if not hmac.compare_digest(supplied, INTERNAL_TOKEN):
+            return JSONResponse(status_code=401, content={"success": False, "error": "Unauthorized."})
+    return await call_next(request)
 
 
 @app.on_event("startup")

@@ -11,11 +11,13 @@ import OutcomeCard from "../components/appeal/OutcomeCard";
 import { SkeletonCard } from "../components/Skeletons";
 import api, { errorMessage } from "../services/api";
 import { useToast } from "../context/ToastContext";
+import { useAuth } from "../context/AuthContext";
 
 export default function AppealReview() {
   const { claimId } = useParams();
   const navigate = useNavigate();
   const toast = useToast();
+  const { user } = useAuth();
 
   const [claim, setClaim] = useState(null);
   const [analysis, setAnalysis] = useState(null);
@@ -129,6 +131,10 @@ export default function AppealReview() {
       </DashboardLayout>
     );
   }
+
+  // /auth/me returns `_id`, login returns `id`.
+  const currentUserId = user?.id || user?._id;
+  const isOwnDraft = Boolean(appeal.generatedBy && currentUserId && String(appeal.generatedBy) === String(currentUserId));
 
   return (
     <DashboardLayout title={`Appeal Review — ${claimId}`}>
@@ -246,9 +252,18 @@ export default function AppealReview() {
           </AnimatePresence>
 
           <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t border-surface-border dark:border-slate-800">
+            {!appeal.outcome && isOwnDraft && (
+              <p className="w-full text-xs text-ink-500">You generated this draft, so another user must approve it.</p>
+            )}
             {!appeal.outcome && (
               <>
-                <motion.button whileTap={{ scale: 0.96 }} onClick={() => handleDecision("approve")} disabled={busy} className="btn-primary bg-green-600 hover:bg-green-700">
+                <motion.button
+                  whileTap={{ scale: 0.96 }}
+                  onClick={() => handleDecision("approve")}
+                  disabled={busy || isOwnDraft}
+                  title={isOwnDraft ? "You generated this draft, so another user must approve it." : undefined}
+                  className="btn-primary bg-green-600 hover:bg-green-700"
+                >
                   <Check size={15} /> Approve
                 </motion.button>
                 <motion.button whileTap={{ scale: 0.96 }} onClick={() => setShowRejectConfirm(true)} disabled={busy} className="btn-danger">

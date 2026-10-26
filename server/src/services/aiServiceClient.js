@@ -2,9 +2,18 @@ const axios = require("axios");
 
 const AI_SERVICE_URL = process.env.AI_SERVICE_URL || "http://127.0.0.1:8000";
 
+// Shared secret the AI service checks on every /ai request (AI_SERVICE_TOKEN
+// must match on both sides). Empty = no header, for local development.
+const internalHeaders = () =>
+  process.env.AI_SERVICE_TOKEN ? { "x-internal-token": process.env.AI_SERVICE_TOKEN } : {};
+
 const client = axios.create({
   baseURL: `${AI_SERVICE_URL}/ai`,
   timeout: 60000, // embedding + LLM calls can be slow on first run (model load)
+});
+client.interceptors.request.use((config) => {
+  Object.assign(config.headers, internalHeaders());
+  return config;
 });
 
 // Every AI service response is normalized to { success, data } by FastAPI;
@@ -26,6 +35,7 @@ async function call(method, path, payload) {
 }
 
 module.exports = {
+  internalHeaders,
   parseClaim: (payload) => call("post", "/parse-claim", payload),
   parseClaimsBatch: (payload) => call("post", "/parse-claims-batch", payload),
   getDenialCode: (code) => client.get(`/denial-codes/${encodeURIComponent(code)}`).then((r) => r.data.data),

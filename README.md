@@ -41,7 +41,7 @@ a reviewer approves/rejects and can download as a PDF packet.
   corrected claim), recommended next step, documents to gather, and an appeal strategy that leads
   the generated letter. Unknown codes are handled gracefully.
 - **Policy library + real RAG** — PDF/TXT policies are chunked (respecting section/page structure),
-  embedded with Sentence-Transformers, and indexed in FAISS by default (or Qdrant Cloud, if
+  embedded with `all-MiniLM-L6-v2` (run through fastembed / ONNX), and indexed in FAISS by default (or Qdrant Cloud, if
   configured). Retrieval returns citation-ready
   results (`section`, `page`, `relevance`).
 - **Clinical evidence extraction** — structured, source-tracked evidence (duration, conservative
@@ -80,8 +80,13 @@ a reviewer approves/rejects and can download as a PDF packet.
 - **Appeal Packet PDF** — a professional, multi-section PDF (claim summary → denial analysis →
   policy requirements → clinical evidence → generated appeal → evidence & citations).
 - **Dashboard & Analytics** — claims/denials/appeals/recovery stats with Recharts visualizations.
-- **Demo Mode** — a "Load Demo Case" button that populates the full workflow with a synthetic MRI
-  medical-necessity claim so you can demo everything without uploading files.
+- **Demo Mode** — a "Load Demo Case" button that loads three synthetic cases (each with its own
+  payer policy and clinical notes) so you can demo everything without uploading files:
+  `CLM-2026-001` strong CO-50 lumbar MRI, `CLM-2026-002` weak CO-50 cervical MRI (gaps), and
+  `CLM-2026-003` CO-197 prior-authorization denial against a stricter 8-week policy.
+- **Measured accuracy** — a hand-labelled evaluation set and script (`ai-service/evaluation/`)
+  reporting extraction precision/recall/F1, parsing accuracy, retrieval Hit@k/MRR (MiniLM vs. a
+  TF-IDF baseline) and matching accuracy. See [§11](#11-evaluation).
 
 ## 3. Architecture
 
@@ -95,7 +100,7 @@ Node.js / Express API  ---- MongoDB
 Python FastAPI AI Service
    ├── Claim Parser
    ├── Document Processor (PyMuPDF)
-   ├── Policy Indexer + RAG Engine (Sentence-Transformers + FAISS/Qdrant)
+   ├── Policy Indexer + RAG Engine (MiniLM via fastembed + FAISS/Qdrant)
    ├── Clinical Evidence Extractor
    ├── Requirement Extractor + Matcher
    ├── Appealability Scorer
@@ -115,7 +120,7 @@ upstream.
 |---|---|
 | Frontend | React, Vite, Tailwind CSS, React Router, Recharts, Axios |
 | Backend | Node.js, Express, MongoDB, Mongoose, JWT auth |
-| AI Service | Python, FastAPI, LangChain-style modular services, Sentence-Transformers, FAISS/Qdrant |
+| AI Service | Python, FastAPI, fastembed (all-MiniLM-L6-v2, ONNX), FAISS/Qdrant, Tesseract OCR |
 | Document processing | PyMuPDF, pandas |
 | PDF generation | ReportLab |
 
@@ -157,8 +162,9 @@ npm install
 cp .env.example .env
 ```
 
-> **Note:** `sentence-transformers` will download the `all-MiniLM-L6-v2` model (~80MB) on first
-> use. `faiss-cpu` and `sentence-transformers` are the heaviest installs — this is expected.
+> **Note:** fastembed downloads the `all-MiniLM-L6-v2` ONNX model (~90MB) from Hugging Face on
+> first use. fastembed was chosen over sentence-transformers because it needs no PyTorch, which
+> keeps the AI service inside free-tier memory limits.
 
 ### 6.2 Environment Variables
 
@@ -168,7 +174,10 @@ PORT=5000
 MONGO_URI=mongodb://127.0.0.1:27017/claimassist
 JWT_SECRET=replace-this-with-a-long-random-string
 AI_SERVICE_URL=http://127.0.0.1:8000
+AI_SERVICE_TOKEN=          # optional shared secret; must match the AI service's value
 CLIENT_ORIGIN=http://localhost:5173
+RESEND_API_KEY=            # optional: email password-reset links (else printed to console)
+MAIL_FROM=ClaimAssist AI <onboarding@resend.dev>
 ```
 
 **`ai-service/.env`**
@@ -189,6 +198,7 @@ QDRANT_COLLECTION=claimassist_policy_chunks
 QDRANT_VECTOR_SIZE=384
 
 PACKET_OUTPUT_DIR=./storage/packets
+AI_SERVICE_TOKEN=          # optional; when set, every /ai request must send it
 ```
 
 The appeal letter is always assembled first from verified, evidence-grounded text (see
@@ -233,11 +243,15 @@ admin@claimassist.demo / Demo1234!      (Admin / Billing Staff)
 reviewer@claimassist.demo / Demo1234!   (Reviewer)
 ```
 
+Self-registered accounts (email or Google) start as **Reviewer**; an admin promotes users from
+**Users**. The admin who generates an appeal cannot approve it — log in as the reviewer to approve.
+
 ## 8. Demo Workflow
 
 1. Log in.
-2. On the Dashboard, click **Load Demo Case**.
-3. You'll land on claim `CLM-2026-001` (CO-50 — Medical Necessity, MRI Lumbar Spine).
+2. On the Dashboard, click **Load Demo Case** (loads all three demo claims).
+3. You'll land on claim `CLM-2026-001` (CO-50 — Medical Necessity, MRI Lumbar Spine). Try
+   `CLM-2026-002` afterwards to see a Weak score and the Fix-the-Gaps checklist.
 4. Click **Analyze Claim** — this indexes the bundled synthetic ABC Health MRI policy, retrieves
    the relevant sections via RAG, extracts clinical evidence, matches requirements, and computes
    the appealability score.
@@ -302,9 +316,47 @@ Interactive docs available at `http://localhost:8000/docs` while the AI service 
 ## 10. Database Schema (MongoDB)
 
 `User`, `Patient`, `Claim`, `Policy`, `PolicyChunk`, `ClinicalDocument`, `Analysis`, `Evidence`,
-`Appeal` — see `server/src/models/`.
+`Appeal`, `Notification`, `AuditLog` — see `server/src/models/`.
 
-## 11. Project Limitations
+## 11. Evaluation
+
+```bash
+cd ai-service
+python -m evaluation.evaluate            # writes evaluation/RESULTS.md
+python -m evaluation.evaluate --no-embeddings   # offline: skip the MiniLM retriever
+```
+
+The labelled set (`evaluation/dataset.py`) has 10 clinical notes, 4 EOBs, 14 retrieval queries over
+3 policies and 3 end-to-end cases, including deliberately hard ones (informal phrasing, negation,
+unlabeled prose). With the LLM fallback off, the deterministic pipeline scores:
+
+| Component | Metric | Result |
+|---|---|---|
+| Clinical evidence extraction | micro precision / recall / F1 | 100% / 92% / 0.96 |
+| Claim (EOB) parsing | field accuracy | 88% (28/32) |
+| Policy retrieval, TF-IDF baseline | Hit@1 / MRR / Recall@6 | 79% / 0.84 / 87% |
+| Requirement matching | status accuracy | 92% (12/13) |
+
+The evaluation found two extractor bugs, now fixed: negated findings ("no weakness reported",
+"therapy has not failed") counted as positive, and "home exercise plan" was not recognised. F1
+rose from 0.93 to 0.96 and precision from 96% to 100%. The remaining misses are the hard cases that
+regex cannot handle by design; those are what the grounded LLM fallback is for. Run the script
+where the MiniLM model can download to add the embedding-retriever row. `tests/` includes
+regression floors so CI fails if these numbers drop.
+
+## 12. Security Model
+
+- JWT (12 h) + bcrypt; 5 failed logins lock the account for 15 minutes.
+- Roles are re-read from MongoDB on every request, so a role change or deleted account takes effect
+  immediately.
+- Self-registration and Google sign-up create **reviewers**; only admins can promote.
+- Separation of duties: the user who generated an appeal cannot approve it.
+- The AI service requires a shared secret (`AI_SERVICE_TOKEN`, sent as `x-internal-token`) on every
+  `/ai` route when set; the Render blueprint generates it and shares it with the backend.
+- Password resets are emailed through Resend when `RESEND_API_KEY` and `MAIL_FROM` are set, and
+  printed to the server console otherwise.
+
+## 13. Project Limitations
 
 - Uses only synthetic/demo data; not connected to any real EHR, clearinghouse, or payer system.
 - Claim/clinical extraction is regex/rule-based first. The grounded LLM fallback only runs with a
@@ -317,15 +369,16 @@ Interactive docs available at `http://localhost:8000/docs` while the AI service 
 - Denial-code overturn priors and deadline windows are illustrative defaults, not payer data.
 - Vector indexes are stored on local disk (FAISS) by default; a managed Qdrant Cloud backend is
   available via `VECTOR_STORE=qdrant` for a hosted alternative.
-- Authentication is a simple two-role (Admin/Reviewer) JWT scheme, not enterprise RBAC/SSO.
+- Authorization is a simple two-role (Admin/Reviewer) scheme, not enterprise RBAC/SSO; all users
+  see all claims (no per-organization data scoping).
 
-## 12. Future Improvements
+## 14. Future Improvements
 
 - Fine-grained audit trail and e-signature on appeal approval.
 - Real payer API integrations (would require moving well beyond prototype scope).
 - Configurable requirement-matching rules per policy type.
 
-## 13. Related Projects
+## 15. Related Projects
 
 - **[AI Policy Navigator](https://ai-policy-navigator.vercel.app/)** — a companion project that helps
   individuals find, search, and compare insurance policies with AI-powered recommendations. Use it

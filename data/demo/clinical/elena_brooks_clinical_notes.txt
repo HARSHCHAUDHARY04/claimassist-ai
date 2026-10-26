@@ -1,0 +1,27 @@
+--- PAGE 1 ---
+PATIENT CLINICAL NOTE (SYNTHETIC DEMO DATA)
+Patient: Elena Brooks (Synthetic)
+Patient ID: PT-10046
+Provider: Dr. Kevin Osei, MD - Northside Family Medicine
+Date of Note: 2026-08-02
+
+CHIEF COMPLAINT
+Neck pain with tingling into the right hand.
+
+HISTORY OF PRESENT ILLNESS
+Patient reports moderate neck pain for 3 weeks after sleeping in an awkward
+position. Tingling in the right thumb and index finger started last week.
+No trauma, fever, or weakness reported.
+
+TREATMENT TO DATE
+NSAID medication (naproxen 500mg BID) started 2026-07-20. Patient has taken
+it for two weeks; response is not yet documented.
+
+ASSESSMENT
+Suspected right C6 cervical radiculopathy.
+
+PLAN
+Continue naproxen. Referral to physical therapy placed. Imaging order
+submitted at the patient's request. Reassess in two weeks.
+
+Signed: Dr. Kevin Osei, MD (2026-08-02)

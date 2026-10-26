@@ -5,6 +5,7 @@ const { OAuth2Client } = require("google-auth-library");
 const User = require("../models/User");
 const asyncHandler = require("../utils/asyncHandler");
 const { logAudit } = require("../middleware/auditLogger");
+const { sendMail } = require("../services/mailer");
 
 const googleClient = new OAuth2Client(
   process.env.GOOGLE_CLIENT_ID,
@@ -24,7 +25,7 @@ function signToken(user) {
 }
 
 const register = asyncHandler(async (req, res) => {
-  const { name, email, password, role } = req.body;
+  const { name, email, password } = req.body;
   if (!name || !email || !password) {
     return res.status(422).json({ success: false, error: "Name, email, and password are required." });
   }
@@ -32,12 +33,17 @@ const register = asyncHandler(async (req, res) => {
   if (existing) {
     return res.status(409).json({ success: false, error: "An account with this email already exists." });
   }
+  if (password.length < 8) {
+    return res.status(422).json({ success: false, error: "Password must be at least 8 characters long." });
+  }
   const passwordHash = await bcrypt.hash(password, 10);
+  // Self-registration never grants admin: new accounts start as reviewers and
+  // an existing admin promotes them from User Management.
   const user = await User.create({
     name,
     email: email.toLowerCase(),
     passwordHash,
-    role: role === "reviewer" ? "reviewer" : "admin",
+    role: "reviewer",
   });
   const token = signToken(user);
   await logAudit({ req: { ...req, user: { id: user._id, name: user.name } }, action: "USER_REGISTER", resource: "User", resourceId: user._id.toString() });
@@ -158,7 +164,7 @@ const googleCallback = asyncHandler(async (req, res) => {
       email,
       googleId: payload.sub,
       passwordHash: crypto.randomBytes(32).toString("hex"),
-      role: "admin",
+      role: "reviewer",
     });
   } else if (!user.googleId) {
     user.googleId = payload.sub;
@@ -204,7 +210,7 @@ const forgotPassword = asyncHandler(async (req, res) => {
   const user = await User.findOne({ email: email.toLowerCase() });
   if (!user) {
     // Don't reveal whether the email exists
-    return res.json({ success: true, message: "If that email is registered, a reset link has been generated. Check the server console." });
+    return res.json({ success: true, message: "If that email is registered, a password reset link has been sent to it." });
   }
 
   const resetToken = crypto.randomBytes(32).toString("hex");
@@ -212,15 +218,32 @@ const forgotPassword = asyncHandler(async (req, res) => {
   user.resetPasswordExpires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
   await user.save();
 
-  // In a real app, send this via email. For this prototype, log to console.
-  console.log(`\n==== PASSWORD RESET TOKEN ====`);
-  console.log(`Email: ${user.email}`);
-  console.log(`Token: ${resetToken}`);
-  console.log(`Expires: ${user.resetPasswordExpires.toISOString()}`);
-  console.log(`==============================\n`);
+  const frontendUrl = process.env.CLIENT_ORIGIN || "http://127.0.0.1:5173";
+  const resetLink = `${frontendUrl}/login?reset_token=${resetToken}`;
+  let emailed = false;
+  try {
+    emailed = await sendMail({
+      to: user.email,
+      subject: "Reset your ClaimAssist AI password",
+      text:
+        `Hi ${user.name},\n\nUse this link to reset your password (valid for 1 hour):\n${resetLink}\n\n` +
+        `Or paste this code on the reset screen: ${resetToken}\n\nIf you didn't ask for this, ignore this email.`,
+    });
+  } catch (err) {
+    console.error("[auth] Password reset email failed:", err.message);
+  }
+
+  // No mail provider configured (local development): print the link instead.
+  if (!emailed) {
+    console.log(`\n==== PASSWORD RESET LINK ====`);
+    console.log(`Email: ${user.email}`);
+    console.log(`Link: ${resetLink}`);
+    console.log(`Expires: ${user.resetPasswordExpires.toISOString()}`);
+    console.log(`=============================\n`);
+  }
 
   await logAudit({ req: { ...req, user: { id: user._id, name: user.name } }, action: "PASSWORD_RESET_REQUESTED", resource: "User", resourceId: user._id.toString() });
-  res.json({ success: true, message: "If that email is registered, a reset link has been generated. Check the server console." });
+  res.json({ success: true, message: "If that email is registered, a password reset link has been sent to it." });
 });
 
 const resetPassword = asyncHandler(async (req, res) => {

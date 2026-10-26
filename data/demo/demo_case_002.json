@@ -1,0 +1,35 @@
+{
+  "patient": {
+    "patientId": "PT-10046",
+    "name": "Elena Brooks",
+    "isSynthetic": true
+  },
+  "claim": {
+    "claimId": "CLM-2026-002",
+    "patientId": "PT-10046",
+    "patientName": "Elena Brooks",
+    "payer": "Northstar Health Plan",
+    "procedure": "MRI Cervical Spine",
+    "procedureCode": "CPT 72141",
+    "diagnosisCode": "M54.12",
+    "denialCode": "CO-50",
+    "denialReason": "Medical Necessity",
+    "amount": 1850,
+    "dateOfService": "2026-08-05",
+    "denialDate": "2026-08-19",
+    "provider": "Dr. Kevin Osei, MD - Northside Family Medicine",
+    "eobExplanation": "Records do not show the required duration of symptoms or a completed course of conservative care before cervical MRI.",
+    "status": "UPLOADED"
+  },
+  "policy": {
+    "policyName": "Northstar Health - Cervical Spine MRI Policy",
+    "payer": "Northstar Health Plan",
+    "policyType": "Medical Necessity",
+    "version": "2026.2",
+    "sourceFile": "northstar_cervical_mri_policy.txt"
+  },
+  "clinicalDocument": {
+    "title": "Patient Clinical Notes - Elena Brooks",
+    "sourceFile": "elena_brooks_clinical_notes.txt"
+  }
+}

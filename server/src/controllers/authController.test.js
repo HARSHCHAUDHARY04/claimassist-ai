@@ -116,3 +116,33 @@ describe("authController - Password Reset", () => {
     });
   });
 });
+
+describe("authController - register", () => {
+  const { register } = require("./authController");
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.spyOn(AuditLog, "create").mockResolvedValue({});
+    process.env.JWT_SECRET = "test-secret";
+  });
+
+  it("always creates a reviewer, even when the request asks for admin", async () => {
+    vi.spyOn(User, "findOne").mockResolvedValue(null);
+    const create = vi.spyOn(User, "create").mockImplementation(async (doc) => ({ _id: "507f1f77bcf86cd799439011", ...doc }));
+    const req = { body: { name: "Eve", email: "eve@test.com", password: "LongEnough1", role: "admin" }, headers: {}, socket: {} };
+    const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
+
+    await register(req, res, vi.fn());
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ role: "reviewer" }));
+    expect(res.status).toHaveBeenCalledWith(201);
+  });
+
+  it("rejects passwords shorter than 8 characters", async () => {
+    vi.spyOn(User, "findOne").mockResolvedValue(null);
+    const req = { body: { name: "Eve", email: "eve@test.com", password: "short" }, headers: {}, socket: {} };
+    const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
+
+    await register(req, res, vi.fn());
+    expect(res.status).toHaveBeenCalledWith(422);
+  });
+});

@@ -1,49 +1,69 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 const jwt = require("jsonwebtoken");
+const User = require("../models/User");
 const { requireAuth, requireRole } = require("./auth");
+
+function mockFindById(user) {
+  return vi.spyOn(User, "findById").mockReturnValue({
+    select: () => ({ lean: () => Promise.resolve(user) }),
+  });
+}
 
 describe("requireAuth middleware", () => {
   const secret = "test-jwt-secret-key-123456";
 
   beforeEach(() => {
+    vi.restoreAllMocks();
     process.env.JWT_SECRET = secret;
   });
 
-  it("returns 401 when Authorization header is missing", () => {
+  it("returns 401 when Authorization header is missing", async () => {
     const req = { headers: {} };
     const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
     const next = vi.fn();
 
-    requireAuth(req, res, next);
+    await requireAuth(req, res, next);
     expect(res.status).toHaveBeenCalledWith(401);
     expect(res.json).toHaveBeenCalledWith({ success: false, error: "Authentication required." });
     expect(next).not.toHaveBeenCalled();
   });
 
-  it("returns 401 when token is invalid", () => {
+  it("returns 401 when token is invalid", async () => {
     const req = { headers: { authorization: "Bearer invalid.jwt.token" } };
     const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
     const next = vi.fn();
 
-    requireAuth(req, res, next);
+    await requireAuth(req, res, next);
     expect(res.status).toHaveBeenCalledWith(401);
     expect(res.json).toHaveBeenCalledWith({ success: false, error: "Invalid or expired token." });
     expect(next).not.toHaveBeenCalled();
   });
 
-  it("attaches decoded user payload and calls next() with valid token", () => {
-    const userPayload = { id: "user123", role: "admin", name: "Dr. Demo", email: "admin@demo.com" };
-    const token = jwt.sign(userPayload, secret);
+  it("loads the user from the database and calls next() with a valid token", async () => {
+    const token = jwt.sign({ id: "user123", role: "reviewer", name: "Old Name", email: "admin@demo.com" }, secret);
+    // The database says admin: the stored role wins over the token's.
+    mockFindById({ _id: "user123", role: "admin", name: "Dr. Demo", email: "admin@demo.com" });
 
     const req = { headers: { authorization: `Bearer ${token}` } };
     const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
     const next = vi.fn();
 
-    requireAuth(req, res, next);
-    expect(req.user).toBeDefined();
-    expect(req.user.id).toBe("user123");
-    expect(req.user.role).toBe("admin");
+    await requireAuth(req, res, next);
+    expect(req.user).toEqual({ id: "user123", role: "admin", name: "Dr. Demo", email: "admin@demo.com" });
     expect(next).toHaveBeenCalled();
+  });
+
+  it("returns 401 when the token is valid but the user was deleted", async () => {
+    const token = jwt.sign({ id: "gone", role: "admin" }, secret);
+    mockFindById(null);
+
+    const req = { headers: { authorization: `Bearer ${token}` } };
+    const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
+    const next = vi.fn();
+
+    await requireAuth(req, res, next);
+    expect(res.status).toHaveBeenCalledWith(401);
+    expect(next).not.toHaveBeenCalled();
   });
 });
 
