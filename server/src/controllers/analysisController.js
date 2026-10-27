@@ -8,8 +8,7 @@ const ClinicalDocument = require("../models/ClinicalDocument");
 const asyncHandler = require("../utils/asyncHandler");
 const ai = require("../services/aiServiceClient");
 const { getDenialInfo, isKnownDenial, evaluatePolicy } = require("../services/claimPipeline");
-
-const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, "..", "..", "storage", "uploads");
+const { UPLOAD_DIR } = require("../middleware/upload");
 const DEMO_CLINICAL_DIR = path.join(
   process.env.DEMO_DATA_DIR || path.join(__dirname, "..", "..", "..", "data", "demo"),
   "clinical"

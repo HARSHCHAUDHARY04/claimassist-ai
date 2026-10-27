@@ -21,4 +21,4 @@ function computePriority({ amount, appealabilityScore, denialAppealPrior } = {})
   return { priorityScore: Math.round(prior * dollars), priorityBasis: "denial_code" };
 }
 
-module.exports = { computePriority, UNKNOWN_CODE_PRIOR };
+module.exports = { computePriority };

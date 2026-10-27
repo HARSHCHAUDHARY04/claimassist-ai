@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/HARSHCHAUDHARY04/Mini-Project-/actions/workflows/ci.yml/badge.svg)](https://github.com/HARSHCHAUDHARY04/Mini-Project-/actions/workflows/ci.yml)
 ![Node](https://img.shields.io/badge/node-20%2B-339933?logo=node.js&logoColor=white)
-![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/python-3.10--3.12-3776AB?logo=python&logoColor=white)
 ![React](https://img.shields.io/badge/react-18-61DAFB?logo=react&logoColor=black)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 
@@ -146,7 +146,7 @@ claimassist-ai/
 
 ### Prerequisites
 - Node.js 20+ (20.19 or newer)
-- Python 3.10+
+- Python 3.10–3.12 (3.13+ has no wheels for some pinned AI dependencies; Docker uses 3.10)
 - MongoDB running locally (or a MongoDB Atlas URI)
 
 ### 6.1 Clone & install
@@ -159,7 +159,7 @@ cp .env.example .env   # edit MONGO_URI / JWT_SECRET if needed
 
 # AI service
 cd ../ai-service
-python3 -m venv venv
+python3.10 -m venv venv         # any 3.10–3.12 works
 source venv/bin/activate        # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env
@@ -335,7 +335,7 @@ Interactive docs available at `http://localhost:8000/docs` while the AI service 
 
 ## 10. Database Schema (MongoDB)
 
-`User`, `Patient`, `Claim`, `Policy`, `PolicyChunk`, `ClinicalDocument`, `Analysis`, `Evidence`,
+`User`, `Patient`, `Claim`, `Policy`, `ClinicalDocument`, `Analysis`, `Evidence`,
 `Appeal`, `Notification`, `AuditLog` — see `server/src/models/`.
 
 ## 11. Evaluation

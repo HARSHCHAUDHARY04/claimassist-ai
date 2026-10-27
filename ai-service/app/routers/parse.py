@@ -83,9 +83,3 @@ def parse_claims_batch(req: ParseClaimsBatchRequest):
 @router.get("/denial-codes/{code}")
 def denial_code_lookup(code: str):
     return {"success": True, "data": get_denial_info(code)}
-
-
-@router.get("/denial-codes")
-def denial_code_list():
-    from app.data.denial_codes import DENIAL_CODES
-    return {"success": True, "data": DENIAL_CODES}

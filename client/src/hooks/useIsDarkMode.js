@@ -19,5 +19,3 @@ export function useIsDarkMode() {
 
   return isDark;
 }
-
-export default useIsDarkMode;

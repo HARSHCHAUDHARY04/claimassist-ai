@@ -36,11 +36,6 @@ def _evidence_line(item: Dict[str, Any]) -> str:
     return f"- {evidence}{citation}"
 
 
-def _policy_line(item: Dict[str, Any]) -> str:
-    citation = f" [{item['policyName']}, {item['section']}, Page {item['page']}]"
-    return f"- {item['text']}{citation}"
-
-
 def build_appeal_draft(
     claim: Dict[str, Any],
     denial_info: Dict[str, Any],

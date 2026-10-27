@@ -23,4 +23,4 @@ async function sendMail({ to, subject, text }) {
   return true;
 }
 
-module.exports = { mailConfigured, sendMail };
+module.exports = { sendMail };

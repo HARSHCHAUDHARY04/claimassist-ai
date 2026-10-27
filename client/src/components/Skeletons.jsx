@@ -1,6 +1,6 @@
 import React from "react";
 
-export function SkeletonRow({ cols = 6 }) {
+function SkeletonRow({ cols = 6 }) {
   return (
     <tr className="border-b border-surface-border last:border-0">
       {Array.from({ length: cols }).map((_, i) => (

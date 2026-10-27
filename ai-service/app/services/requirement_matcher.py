@@ -17,7 +17,6 @@ from typing import Dict, Any, List
 STATUS_MATCH = "MATCH"
 STATUS_PARTIAL = "PARTIAL"
 STATUS_NOT_FOUND = "NOT_FOUND"
-STATUS_CONFLICT = "CONFLICT"
 
 
 def _duration_weeks(duration_str: str) -> float:
