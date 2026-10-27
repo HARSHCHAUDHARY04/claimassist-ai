@@ -1,6 +1,7 @@
 // Centralized error handler (spec section 24): user-friendly messages only,
 // never raw stack traces to the frontend. Full detail is logged server-side.
-function errorHandler(err, req, res, next) {
+// Express identifies error middleware by its 4-arg signature, so _next must stay.
+function errorHandler(err, req, res, _next) {
   console.error(`[error] ${req.method} ${req.originalUrl}:`, err.message);
   if (process.env.NODE_ENV !== "production") {
     console.error(err.stack);

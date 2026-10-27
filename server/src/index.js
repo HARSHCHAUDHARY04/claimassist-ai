@@ -25,8 +25,15 @@ const auditRoutes = require("./routes/audit");
 const userRoutes = require("./routes/users");
 const notificationRoutes = require("./routes/notifications");
 
+const mongoose = require("mongoose");
+
 const app = express();
 const PORT = process.env.PORT || 5001;
+
+// Render/Vercel/most PaaS put one reverse proxy in front of the app. Without
+// this, req.ip is the proxy's IP, so every user shares one rate-limit bucket.
+app.set("trust proxy", Number(process.env.TRUST_PROXY ?? 1));
+app.disable("x-powered-by");
 
 // Request correlation ID middleware
 app.use((req, res, next) => {
@@ -75,7 +82,17 @@ app.use(
   })
 );
 
-app.get("/health", (req, res) => res.json({ status: "ok", service: "claimassist-server" }));
+// Liveness + readiness: reports 503 when MongoDB is not connected so the
+// platform's health check (Render, docker compose) can restart/route around it.
+app.get("/health", (req, res) => {
+  const dbUp = mongoose.connection.readyState === 1;
+  res.status(dbUp ? 200 : 503).json({
+    status: dbUp ? "ok" : "degraded",
+    service: "claimassist-server",
+    db: dbUp ? "connected" : "disconnected",
+    uptime: Math.round(process.uptime()),
+  });
+});
 
 // Versioned API Router
 const apiV1Router = express.Router();
@@ -105,7 +122,6 @@ connectDB().then(() => {
   function gracefulShutdown(signal) {
     console.log(`\n[server] ${signal} received — shutting down gracefully...`);
     server.close(() => {
-      const mongoose = require("mongoose");
       mongoose.connection.close(false).then(() => {
         console.log("[server] MongoDB connection closed.");
         process.exit(0);
@@ -114,8 +130,19 @@ connectDB().then(() => {
     setTimeout(() => {
       console.error("[server] Forced shutdown after timeout.");
       process.exit(1);
-    }, 10000);
+    }, 10000).unref();
   }
   process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
   process.on("SIGINT", () => gracefulShutdown("SIGINT"));
+});
+
+// Last-resort safety nets: log loudly instead of dying silently. An uncaught
+// exception leaves the process in an unknown state, so exit and let the
+// platform restart it.
+process.on("unhandledRejection", (reason) => {
+  console.error("[server] Unhandled promise rejection:", reason);
+});
+process.on("uncaughtException", (err) => {
+  console.error("[server] Uncaught exception:", err);
+  process.exit(1);
 });

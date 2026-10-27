@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { motion } from "framer-motion";
-import { Users, Shield, Trash2, Search, RefreshCw, UserCheck, Lock, Check, ShieldAlert } from "lucide-react";
+import { Users, Shield, Trash2, Search, RefreshCw, UserCheck, Lock } from "lucide-react";
 import DashboardLayout from "../layouts/DashboardLayout";
 import Pagination from "../components/Pagination";
 import ConfirmDialog from "../components/ConfirmDialog";

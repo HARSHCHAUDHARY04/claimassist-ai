@@ -7,12 +7,16 @@ module.exports = {
     "plugin:react/jsx-runtime",
     "plugin:react-hooks/recommended",
   ],
-  ignorePatterns: ["dist", ".eslintrc.cjs"],
+  ignorePatterns: ["dist", "coverage", ".eslintrc.cjs"],
   parserOptions: { ecmaVersion: "latest", sourceType: "module" },
   settings: { react: { version: "18.3" } },
   plugins: ["react-refresh"],
   rules: {
     "react/prop-types": "off",
+    // Apostrophes/quotes in JSX text render fine; escaping them hurts readability.
+    "react/no-unescaped-entities": "off",
+    // The automatic JSX runtime makes `import React` unnecessary but harmless.
+    "no-unused-vars": ["error", { varsIgnorePattern: "^React$", argsIgnorePattern: "^_" }],
     "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
   },
 };

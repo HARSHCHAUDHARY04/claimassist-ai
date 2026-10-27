@@ -1,5 +1,13 @@
 # ClaimAssist AI
 
+[![CI](https://github.com/HARSHCHAUDHARY04/Mini-Project-/actions/workflows/ci.yml/badge.svg)](https://github.com/HARSHCHAUDHARY04/Mini-Project-/actions/workflows/ci.yml)
+![Node](https://img.shields.io/badge/node-20%2B-339933?logo=node.js&logoColor=white)
+![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)
+![React](https://img.shields.io/badge/react-18-61DAFB?logo=react&logoColor=black)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+
+**Live demo:** https://mini-project-tawny-one.vercel.app
+
 **AI-assisted claim denial analysis, policy retrieval, clinical evidence matching, and appeal drafting — in one workflow.**
 
 > ⚠️ **Educational prototype.** Uses synthetic/demo patient and insurance data only. Does not connect
@@ -137,7 +145,7 @@ claimassist-ai/
 ## 6. Installation
 
 ### Prerequisites
-- Node.js 18+
+- Node.js 20+ (20.19 or newer)
 - Python 3.10+
 - MongoDB running locally (or a MongoDB Atlas URI)
 
@@ -170,7 +178,7 @@ cp .env.example .env
 
 **`server/.env`**
 ```
-PORT=5000
+PORT=5001
 MONGO_URI=mongodb://127.0.0.1:27017/claimassist
 JWT_SECRET=replace-this-with-a-long-random-string
 AI_SERVICE_URL=http://127.0.0.1:8000
@@ -186,7 +194,7 @@ LLM_PROVIDER=gemini      # or "anthropic" or "mock"
 LLM_API_KEY=              # your Gemini API key (get one at https://aistudio.google.com/apikey)
 LLM_MODEL=gemini-2.5-flash
 
-EMBEDDING_MODEL=all-MiniLM-L6-v2
+EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2
 
 VECTOR_STORE=faiss        # or "qdrant" for a hosted Qdrant Cloud cluster
 VECTOR_INDEX_DIR=./storage/indexes
@@ -210,10 +218,22 @@ fact, policy section, or citation. This holds regardless of which provider you u
 
 **`client/.env`**
 ```
-VITE_API_BASE_URL=http://localhost:5000/api
+VITE_API_BASE_URL=http://localhost:5001/api/v1
 ```
 
 Never hardcode API keys or commit `.env` files.
+
+### 6.3 Run everything with Docker
+
+```bash
+cp .env.example .env        # set JWT_SECRET (compose refuses to start without it)
+docker compose up --build
+docker compose exec server node scripts/seed.js   # demo accounts, run once
+```
+
+Web app on http://localhost:5173, API on http://localhost:5001, AI service docs on
+http://localhost:8000/docs. All images run as non-root users and expose health checks; the client is
+a static production build served by nginx.
 
 ## 7. Running Locally
 
@@ -346,6 +366,14 @@ regression floors so CI fails if these numbers drop.
 
 ## 12. Security Model
 
+- Per-IP rate limiting: 500 req / 15 min on the API, 20 / 15 min on login, register and password
+  endpoints. `trust proxy` is set so limits apply per client behind Render's proxy.
+- Request bodies on auth routes are type- and length-validated; `$`-prefixed keys are stripped from
+  all input to block NoSQL operator injection.
+- Helmet security headers, CORS locked to the frontend origin, 2 MB JSON limit, 15 MB uploads with
+  extension **and** MIME checks.
+- Database credentials are redacted from logs; `/health` reports database connectivity.
+
 - JWT (12 h) + bcrypt; 5 failed logins lock the account for 15 minutes.
 - Roles are re-read from MongoDB on every request, so a role change or deleted account takes effect
   immediately.
@@ -355,6 +383,24 @@ regression floors so CI fails if these numbers drop.
   `/ai` route when set; the Render blueprint generates it and shares it with the backend.
 - Password resets are emailed through Resend when `RESEND_API_KEY` and `MAIL_FROM` are set, and
   printed to the server console otherwise.
+
+## 12.1 Engineering Quality
+
+| Area | What's in place |
+| --- | --- |
+| Tests | Vitest (server + React components) and pytest (AI service), 130+ tests |
+| Lint | ESLint on server and client, enforced in CI |
+| CI | GitHub Actions: lint → test → build for all three services, then Docker image builds |
+| Builds | Locked dependencies (`npm ci`), route-level code splitting, vendor chunks |
+| Containers | Multi-stage client build, production-only Node deps, non-root users, health checks |
+
+Run the checks locally:
+
+```bash
+cd server && npm run lint && npm test
+cd client && npm run lint && npm test && npm run build
+cd ai-service && python -m pytest tests/
+```
 
 ## 13. Project Limitations
 

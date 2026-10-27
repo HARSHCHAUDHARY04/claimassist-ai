@@ -1,14 +1,29 @@
+# Dependencies
 node_modules/
 venv/
 .venv/
 venv*/
 __pycache__/
 *.pyc
-.
-storage/
+.pytest_cache/
+
+# Secrets — only the *.example templates are committed
+.env
+.env.*
+!.env.example
+
+# Build output / runtime data
 dist/
 build/
+coverage/
+storage/
 *.log
-.DS_Store
+
+# Data: only the synthetic demo set is tracked
 data/*
 !data/demo/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/

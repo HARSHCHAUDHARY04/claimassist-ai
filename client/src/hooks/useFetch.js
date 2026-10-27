@@ -12,6 +12,9 @@ export function useFetch(url, options = {}) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(!manual);
   const [error, setError] = useState(null);
+  // Serialise params so callers can pass a fresh object literal each render
+  // without re-triggering the fetch on every render.
+  const paramsKey = params === undefined ? undefined : JSON.stringify(params);
 
   const fetchData = useCallback(
     async (overrideParams) => {
@@ -20,7 +23,7 @@ export function useFetch(url, options = {}) {
       setError(null);
       try {
         const res = await api.get(url, {
-          params: overrideParams || params,
+          params: overrideParams || (paramsKey === undefined ? undefined : JSON.parse(paramsKey)),
         });
         setData(res.data?.data !== undefined ? res.data.data : res.data);
         return res.data;
@@ -32,7 +35,7 @@ export function useFetch(url, options = {}) {
         setLoading(false);
       }
     },
-    [url, JSON.stringify(params)]
+    [url, paramsKey]
   );
 
   useEffect(() => {

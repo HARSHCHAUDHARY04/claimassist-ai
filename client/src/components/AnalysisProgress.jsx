@@ -42,7 +42,6 @@ export default function AnalysisProgress({ active = false }) {
 
       <div className="space-y-2.5">
         {STEPS.map((step, idx) => {
-          const Icon = step.icon;
           const isDone = idx < currentStep;
           const isCurrent = idx === currentStep;
 

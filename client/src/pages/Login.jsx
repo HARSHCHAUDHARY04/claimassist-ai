@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { ShieldCheck, AlertCircle, CheckCircle2, ArrowLeft, KeyRound } from "lucide-react";
+import { ShieldCheck, AlertCircle, CheckCircle2, ArrowLeft } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import api, { errorMessage } from "../services/api";
 

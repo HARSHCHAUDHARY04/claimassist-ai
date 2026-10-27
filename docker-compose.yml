@@ -1,4 +1,7 @@
-version: "3.8"
+# Full local stack: MongoDB + AI service + API server + web client.
+#   cp .env.example .env      # then set JWT_SECRET
+#   docker compose up --build
+# Web: http://localhost:5173   API: http://localhost:5001   AI docs: http://localhost:8000/docs
 
 services:
   mongodb:
@@ -11,7 +14,7 @@ services:
     networks:
       - claimassist-net
     healthcheck:
-      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -25,7 +28,8 @@ services:
       - "8000:8000"
     environment:
       - LLM_PROVIDER=${LLM_PROVIDER:-mock}
-      - EMBEDDING_MODEL=all-MiniLM-L6-v2
+      - LLM_API_KEY=${LLM_API_KEY:-}
+      - EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2
       - VECTOR_STORE=faiss
       - VECTOR_INDEX_DIR=/app/storage/indexes
       - PACKET_OUTPUT_DIR=/app/storage/packets
@@ -35,14 +39,7 @@ services:
       - ai-storage:/app/storage
     networks:
       - claimassist-net
-    depends_on:
-      mongodb:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/docs"]
-      interval: 15s
-      timeout: 5s
-      retries: 3
+    # Health check is defined in ai-service/Dockerfile (python:slim has no curl).
 
   server:
     build:
@@ -53,12 +50,16 @@ services:
       - "5001:5001"
     environment:
       - PORT=5001
-      - NODE_ENV=${NODE_ENV:-development}
+      - NODE_ENV=production
       - MONGO_URI=mongodb://mongodb:27017/claimassist
-      - JWT_SECRET=${JWT_SECRET:-dev-secret-claim-assist-key-change-in-prod}
+      # Required — compose refuses to start without it instead of using a weak default.
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in .env (see .env.example)}
       - AI_SERVICE_URL=http://ai-service:8000
       - AI_SERVICE_TOKEN=${AI_SERVICE_TOKEN:-}
       - CLIENT_ORIGIN=${CLIENT_ORIGIN:-http://localhost:5173}
+      - TRUST_PROXY=0
+    volumes:
+      - server-uploads:/app/storage
     networks:
       - claimassist-net
     depends_on:
@@ -66,21 +67,17 @@ services:
         condition: service_healthy
       ai-service:
         condition: service_healthy
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:5001/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 3
 
   client:
     build:
       context: ./client
       dockerfile: Dockerfile
+      args:
+        # Inlined at build time; this is the URL the *browser* calls.
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:5001/api/v1}
     container_name: claimassist-client
     ports:
-      - "5173:5173"
-    environment:
-      - VITE_API_BASE_URL=http://localhost:5001/api/v1
+      - "5173:80"
     networks:
       - claimassist-net
     depends_on:
@@ -90,6 +87,7 @@ services:
 volumes:
   mongo-data:
   ai-storage:
+  server-uploads:
 
 networks:
   claimassist-net:

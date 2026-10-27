@@ -17,7 +17,14 @@ from app.rag.vector_store import get_vector_store
 
 logger = logging.getLogger("claimassist.indexer")
 
-EMBEDDING_MODEL_NAME = os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
+def normalize_model_name(name: str) -> str:
+    """fastembed only knows the fully-qualified HF id. Accept the common short
+    form ("all-MiniLM-L6-v2") too, so a config typo can't break indexing."""
+    name = (name or "").strip() or "sentence-transformers/all-MiniLM-L6-v2"
+    return name if "/" in name else f"sentence-transformers/{name}"
+
+
+EMBEDDING_MODEL_NAME = normalize_model_name(os.getenv("EMBEDDING_MODEL", ""))
 
 _model = None
 

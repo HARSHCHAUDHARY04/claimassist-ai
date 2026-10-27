@@ -1,7 +1,6 @@
 const path = require("path");
 const { randomUUID } = require("crypto");
 const Policy = require("../models/Policy");
-const PolicyChunk = require("../models/PolicyChunk");
 const asyncHandler = require("../utils/asyncHandler");
 const ai = require("../services/aiServiceClient");
 
