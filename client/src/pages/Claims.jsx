@@ -13,6 +13,7 @@ import { SkeletonTable } from "../components/Skeletons";
 import api, { errorMessage } from "../services/api";
 import { useToast } from "../context/ToastContext";
 import { useAuth } from "../context/AuthContext";
+import { formatINR, formatDate } from "../utils/format";
 
 const STATUS_OPTIONS = [
   "UPLOADED",
@@ -229,7 +230,7 @@ export default function Claims() {
                   <Upload size={20} />
                 </motion.div>
                 <p className="text-sm font-medium text-ink-900 dark:text-white">
-                  {dragOver ? "Drop it right here" : "Drag & drop a denied claim / EOB file"}
+                  {dragOver ? "Drop it right here" : "Drag & drop a claim rejection letter"}
                 </p>
                 <p className="text-xs text-ink-400 dark:text-slate-400 mt-1 mb-3">
                   Supported formats: PDF, TXT, CSV, JSON, or a scanned image (PNG, JPG, TIFF)
@@ -325,9 +326,9 @@ export default function Claims() {
             <tr className="border-b border-surface-border dark:border-slate-800 bg-surface-muted dark:bg-slate-800/60 text-left text-xs text-ink-500 dark:text-slate-400 uppercase tracking-wide">
               <th className="px-4 py-3 font-medium">Claim ID</th>
               <th className="px-4 py-3 font-medium">Patient</th>
-              <th className="px-4 py-3 font-medium">Payer</th>
+              <th className="px-4 py-3 font-medium">Insurer</th>
               <th className="px-4 py-3 font-medium">Procedure</th>
-              <th className="px-4 py-3 font-medium">Denial Code</th>
+              <th className="px-4 py-3 font-medium">Rejection Code</th>
               <th className="px-4 py-3 font-medium">Denied Amount</th>
               <th className="px-4 py-3 font-medium">Status</th>
               <th className="px-4 py-3 font-medium">Appealability</th>
@@ -362,23 +363,23 @@ export default function Claims() {
                   <td className="px-4 py-3 text-ink-700 dark:text-slate-300 whitespace-nowrap">{c.payer}</td>
                   <td className="px-4 py-3 text-ink-700 dark:text-slate-300 max-w-[220px] truncate" title={c.procedure}>{c.procedure}</td>
                   <td className="px-4 py-3 text-ink-700 dark:text-slate-300 mono whitespace-nowrap">{c.denialCode || "—"}</td>
-                  <td className="px-4 py-3 text-ink-700 dark:text-slate-300 whitespace-nowrap">${(c.amount || 0).toLocaleString()}</td>
+                  <td className="px-4 py-3 text-ink-700 dark:text-slate-300 whitespace-nowrap">{formatINR(c.amount)}</td>
                   <td className="px-4 py-3 whitespace-nowrap"><StatusBadge status={c.status} /></td>
                   <td className="px-4 py-3 whitespace-nowrap">
                     {c.appealabilityClassification ? <StatusBadge status={c.appealabilityClassification} /> : "—"}
                   </td>
                   <td
                     className="px-4 py-3 text-ink-700 dark:text-slate-300 whitespace-nowrap tabular-nums"
-                    title={c.priorityBasis === "appealability" ? "Based on appealability score" : "Based on denial code (not yet analyzed)"}
+                    title={c.priorityBasis === "appealability" ? "Based on appealability score" : "Based on rejection reason (not yet analyzed)"}
                   >
-                    ${(c.priorityScore || 0).toLocaleString()}
+                    {formatINR(c.priorityScore)}
                     {c.priorityBasis !== "appealability" && <span className="text-ink-400 dark:text-slate-500"> est.</span>}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">
                     <DeadlineBadge deadline={c.deadline} date={c.appealDeadline} />
                     {(!c.deadline || ["closed", "unknown"].includes(c.deadline.level)) && <span className="text-ink-400 dark:text-slate-500">—</span>}
                   </td>
-                  <td className="px-4 py-3 text-ink-500 dark:text-slate-400 whitespace-nowrap">{new Date(c.createdAt).toLocaleDateString()}</td>
+                  <td className="px-4 py-3 text-ink-500 dark:text-slate-400 whitespace-nowrap">{formatDate(c.createdAt)}</td>
                   <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                     <div className="flex items-center justify-end gap-1">
                       <ActionButton title="View" onClick={() => navigate(`/claims/${c.claimId}`)} icon={Eye} />

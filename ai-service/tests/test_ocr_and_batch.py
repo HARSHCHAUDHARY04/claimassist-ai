@@ -38,25 +38,25 @@ def test_scanned_pdf_page_falls_back_to_ocr(tmp_path, monkeypatch):
     page.insert_text((72, 72), "p1")  # a stray footer-sized text layer
     doc.save(path)
     doc.close()
-    monkeypatch.setattr(document_processor, "_perform_ocr_on_page", lambda page: "Denial Code: CO-50 from OCR")
+    monkeypatch.setattr(document_processor, "_perform_ocr_on_page", lambda page: "Rejection Code: MED-NEC from OCR")
 
     text = document_processor.extract_text(str(path))
-    assert "CO-50 from OCR" in text
+    assert "MED-NEC from OCR" in text
 
 
 def test_parse_claims_batch_csv(tmp_path):
     path = tmp_path / "batch.csv"
     path.write_text(
-        "Claim ID,Payer,Procedure,Denial Code,Amount,Denial Date\n"
-        "CLM-B1,Acme,MRI,CO-50,\"$1,200\",2026-08-01\n"
-        "CLM-B2,Acme,CT,PR-1,300,\n"
-        ",Acme,X-ray,,50,\n"
+        "Claim No,Insurer,Procedure,Rejection Code,Amount,Rejection Date\n"
+        "CLM-B1,Acme,Microdiscectomy,MED-NEC,\"₹1,20,000\",01/08/2026\n"
+        "CLM-B2,Acme,Appendectomy,SI-EXHAUSTED,30000,\n"
+        ",Acme,X-ray,,500,\n"
     )
     res = client.post("/ai/parse-claims-batch", json={"filePath": str(path), "fileType": "csv"})
     assert res.status_code == 200
     rows = res.json()["data"]
     assert [r["row"] for r in rows] == [1, 2, 3]
-    assert rows[0]["amount"] == 1200.0
+    assert rows[0]["amount"] == 120000.0
     assert rows[0]["denialDate"] == "2026-08-01"
     assert rows[0]["denialInfo"]["appealPrior"] > rows[1]["denialInfo"]["appealPrior"]
     assert rows[1]["denialDate"] is None

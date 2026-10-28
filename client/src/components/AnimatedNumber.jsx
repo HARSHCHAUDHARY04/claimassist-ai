@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { animate, useMotionValue } from "framer-motion";
+import { formatNumber } from "../utils/format";
 
 /**
  * Counts up from 0 to `value` whenever value changes. Used for dashboard
  * stats so numbers feel alive on load rather than just appearing.
  */
-export default function AnimatedNumber({ value, format = (v) => Math.round(v).toLocaleString(), duration = 0.9 }) {
+export default function AnimatedNumber({ value, format = formatNumber, duration = 0.9 }) {
   const [display, setDisplay] = useState(0);
   const motionVal = useMotionValue(0);
 

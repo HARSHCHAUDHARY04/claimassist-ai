@@ -79,7 +79,7 @@ export default function GapChecklist({ advice }) {
 
       {advice.denialDocuments?.length > 0 && (
         <div className="px-5 py-3 border-t border-surface-border dark:border-slate-800 bg-surface-muted/60 dark:bg-slate-800/40">
-          <p className="text-xs font-medium text-ink-500 dark:text-slate-400 mb-1">Also expected for this denial code:</p>
+          <p className="text-xs font-medium text-ink-500 dark:text-slate-400 mb-1">Also expected for this rejection reason:</p>
           <p className="text-xs text-ink-700 dark:text-slate-300">{advice.denialDocuments.join(" · ")}</p>
         </div>
       )}

@@ -7,11 +7,11 @@ from app.services.scoring import compute_appealability_score
 from app.generation.appeal_generator import build_appeal_draft
 
 
-# --- denial codes ----------------------------------------------------------
+# --- rejection reasons -----------------------------------------------------
 
-@pytest.mark.parametrize("raw", ["CO-50", "co50", "CO 50", " co-050 "])
+@pytest.mark.parametrize("raw", ["MED-NEC", "med nec", "Med_Nec", " med--nec "])
 def test_normalize_code_variants(raw):
-    assert normalize_code(raw) == "CO-50"
+    assert normalize_code(raw) == "MED-NEC"
 
 
 def test_every_code_has_complete_guidance():
@@ -33,13 +33,16 @@ def test_unknown_code_is_flagged():
 def test_appeal_letter_includes_denial_strategy():
     draft = build_appeal_draft(
         claim={"claimId": "C1", "payer": "P"},
-        denial_info=get_denial_info("CO-197"),
+        denial_info=get_denial_info("CASHLESS-DENIED"),
         policy_sections=[],
         matched_requirements=[],
         appealability=compute_appealability_score([], 0.5, True),
     )
-    assert "BASIS FOR APPEAL" in draft["content"]
-    assert "retroactive" in draft["content"]
+    content = draft["content"]
+    assert "BASIS FOR APPEAL" in content
+    assert "pre-authorisation stage" in content
+    assert "Grievance Redressal Officer" in content
+    assert "Insurance Ombudsman" in content
 
 
 # --- gap advisor -----------------------------------------------------------
@@ -56,7 +59,7 @@ def test_gap_advisor_projects_higher_scores_for_each_gap():
         _req("REQ-3", "physician_documentation", "NOT_FOUND", 0),
     ]
     evidence = {"duration": "8 weeks", "conservative_treatment": ["physical therapy"], "extractionCompleteness": 0.6}
-    result = advise_gaps(matched, evidence, True, get_denial_info("CO-50"))
+    result = advise_gaps(matched, evidence, True, get_denial_info("MED-NEC"))
 
     assert [g["requirementId"] for g in result["gaps"]] and len(result["gaps"]) == 2
     for gap in result["gaps"]:

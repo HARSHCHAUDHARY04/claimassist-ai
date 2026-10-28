@@ -29,6 +29,8 @@ _WORD_NUM = r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)"
 CONSERVATIVE_TREATMENT_PATTERNS = [
     (rf"({_WORD_NUM}\s*weeks?\s*of\s*physical\s*therapy)", "physical therapy"),
     (rf"(physical\s*therapy.{{0,40}}?{_WORD_NUM}\s*weeks?)", "physical therapy"),
+    (rf"({_WORD_NUM}\s*weeks?\s*of\s*physiotherapy)", "physical therapy"),
+    (rf"(physiotherapy[^.]{{0,40}}?{_WORD_NUM}\s*weeks?)", "physical therapy"),
     (r"(NSAID[S]?\b[^.]*)", "NSAID medication"),
     (r"(home\s*exercise\s*(?:program|plan)[^.]*)", "home exercise program"),
 ]

@@ -26,11 +26,11 @@ const ICON_STYLES = {
 };
 
 const FEATURES = [
-  { icon: FileSearch, color: "brand", title: "AI Denial Analysis", desc: "Automatically extract claim fields and identify denial codes with a structured, editable review step." },
-  { icon: BookOpen, color: "emerald", title: "Policy RAG", desc: "Index payer policies into a real retrieval pipeline so every requirement is grounded in an actual page and section." },
+  { icon: FileSearch, color: "brand", title: "AI Rejection Analysis", desc: "Automatically extract claim fields and identify the rejection reason with a structured, editable review step." },
+  { icon: BookOpen, color: "emerald", title: "Policy RAG", desc: "Index insurer policies and claim guidelines into a real retrieval pipeline so every requirement is grounded in an actual page and section." },
   { icon: Stethoscope, color: "sky", title: "Clinical Evidence Extraction", desc: "Pull structured, source-tracked evidence out of clinical notes — no invented facts." },
-  { icon: FileCheck2, color: "violet", title: "Evidence-Based Appeals", desc: "Generate a fully cited draft appeal letter, always labeled for human review before submission." },
-  { icon: BarChart3, color: "amber", title: "Appeal Analytics", desc: "Track denials, appealability, and potential recovery from a live dashboard." },
+  { icon: FileCheck2, color: "violet", title: "Evidence-Based Appeals", desc: "Generate a fully cited grievance letter to the insurer's Grievance Redressal Officer, always labelled for human review before submission." },
+  { icon: BarChart3, color: "amber", title: "Appeal Analytics", desc: "Track rejections, appealability, and potential recovery from a live dashboard." },
 ];
 
 const REQUIREMENTS = [
@@ -40,10 +40,10 @@ const REQUIREMENTS = [
 ];
 
 const STEPS = [
-  { step: "01", title: "Upload the denial", desc: "Drop in the EOB or denial letter — PDF, TXT, CSV, or JSON. Claim fields and denial codes are extracted automatically." },
-  { step: "02", title: "AI scores appealability", desc: "The denial is matched against payer policy and clinical documentation to produce a Strong / Moderate / Weak verdict with cited reasoning." },
+  { step: "01", title: "Upload the rejection letter", desc: "Drop in the insurer's rejection letter — PDF, TXT, CSV, or JSON. Claim fields and the rejection reason are extracted automatically." },
+  { step: "02", title: "AI scores appealability", desc: "The rejection is matched against the insurer's policy and clinical documentation to produce a Strong / Moderate / Weak verdict with cited reasoning." },
   { step: "03", title: "Review the evidence", desc: "Every requirement is linked to its source — a policy section or a line in the chart — so nothing is taken on faith." },
-  { step: "04", title: "Generate the appeal", desc: "A fully cited draft letter is produced for human review, ready to edit, approve, and send." },
+  { step: "04", title: "Generate the appeal", desc: "A fully cited grievance letter is produced for human review, with the Bima Bharosa and Insurance Ombudsman escalation path spelled out." },
 ];
 
 const STATS = [
@@ -130,9 +130,9 @@ export default function Landing() {
           <div className="card p-6 shadow-xl ring-1 ring-black/5 dark:ring-white/10">
             <div className="flex items-center justify-between mb-1">
               <span className="text-xs font-medium text-ink-400 dark:text-slate-400 mono">CLM-2026-001</span>
-              <span className="text-xs font-medium text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/50 rounded-full px-2 py-0.5">CO-50 Denied</span>
+              <span className="text-xs font-medium text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/50 rounded-full px-2 py-0.5">MED-NEC Rejected</span>
             </div>
-            <p className="text-sm font-medium text-ink-900 dark:text-white mb-5">MRI Lumbar Spine — ABC Health Insurance</p>
+            <p className="text-sm font-medium text-ink-900 dark:text-white mb-5">Lumbar Microdiscectomy — Bharat Suraksha Health</p>
             <div className="flex items-center gap-6">
               <ScoreGauge score={92} classification="Strong" size={132} />
               <div className="flex-1 space-y-2.5">

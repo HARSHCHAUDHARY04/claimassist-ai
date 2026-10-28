@@ -24,8 +24,8 @@ def fake_llm(monkeypatch):
 # --- grounding primitives -------------------------------------------------
 
 def test_is_grounded_numbers_match_formatted_amounts():
-    assert is_grounded(2400, "Billed Amount: $2,400.00")
-    assert not is_grounded(2500, "Billed Amount: $2,400.00")
+    assert is_grounded(240000, "Claimed Amount: ₹2,40,000.00")
+    assert not is_grounded(250000, "Claimed Amount: ₹2,40,000.00")
 
 
 def test_is_grounded_strings_tolerate_whitespace_and_case():
@@ -46,20 +46,20 @@ def test_parse_llm_json_handles_fences_and_prose():
 
 # --- claim parser LLM fallback --------------------------------------------
 
-UNLABELED_EOB = (
-    "Notice from Summit Mutual regarding claim CLM-7781 for Jane Roe. "
-    "Knee arthroscopy billed at $3,150.00 was denied under code CO-197 on 2026-05-02."
+UNLABELED_LETTER = (
+    "Notice from Sahyog General regarding claim CLM-7781 for Meena Rao. "
+    "Knee arthroscopy billed at ₹3,15,000.00 was rejected under code CASHLESS-DENIED on 2026-05-02."
 )
 
 
 def test_claim_fallback_accepts_only_grounded_llm_values(fake_llm):
-    fake_llm('{"claimId": "CLM-7781", "payer": "Summit Mutual", "procedure": "Knee arthroscopy", '
-             '"denialCode": "CO-197", "amount": 3150, "provider": "Dr. Invented Person"}')
-    res = parse_claim_text(UNLABELED_EOB)
+    fake_llm('{"claimId": "CLM-7781", "payer": "Sahyog General", "procedure": "Knee arthroscopy", '
+             '"denialCode": "CASHLESS-DENIED", "amount": 315000, "provider": "Dr. Invented Person"}')
+    res = parse_claim_text(UNLABELED_LETTER)
 
     assert res["claimId"] == "CLM-7781"
-    assert res["payer"] == "Summit Mutual"
-    assert res["amount"] == 3150.0
+    assert res["payer"] == "Sahyog General"
+    assert res["amount"] == 315000.0
     assert res["fieldSources"]["payer"] == "llm"
     assert res["extractedByNLP"] is True
     # "Dr. Invented Person" appears nowhere in the document, so it's rejected.
@@ -68,29 +68,30 @@ def test_claim_fallback_accepts_only_grounded_llm_values(fake_llm):
 
 
 def test_claim_fallback_never_overwrites_regex_values(fake_llm):
-    fake_llm('{"claimId": "CLM-OTHER", "payer": "Summit Mutual"}')
-    res = parse_claim_text("Claim ID: CLM-1\nSummit Mutual denied this claim.")
+    fake_llm('{"claimId": "CLM-OTHER", "payer": "Sahyog General"}')
+    res = parse_claim_text("Claim ID: CLM-1\nSahyog General rejected this claim.")
     assert res["claimId"] == "CLM-1"
     assert res["fieldSources"]["claimId"] == "regex"
 
 
 def test_claim_fallback_survives_unparseable_llm_output(fake_llm):
     fake_llm("I'm sorry, I can't help with that.")
-    res = parse_claim_text(UNLABELED_EOB)
+    res = parse_claim_text(UNLABELED_LETTER)
     assert res["claimId"] is None
     assert res["rejectedLLMFields"] == []
 
 
 def test_mock_provider_uses_heuristics():
-    res = parse_claim_text("Jane Doe submitted claim CLM-UNFORMATTED for $2,400 denied under code co 50.")
+    res = parse_claim_text("Meena Rao submitted claim CLM-UNFORMATTED for Rs. 2,40,000, rejected as med-nec.")
     assert res["claimId"] == "CLM-UNFORMATTED"
-    assert res["denialCode"] == "CO-50"
+    assert res["amount"] == 240000.0
+    assert res["denialCode"] == "MED-NEC"
     assert res["fieldSources"]["claimId"] == "heuristic"
 
 
 def test_denial_date_is_extracted():
-    res = parse_claim_text("Claim ID: CLM-1\nPayer: X\nProcedure: MRI\nDenial Code: CO-50\nDetermination date: 2026-08-08")
-    assert res["denialDate"] == "2026-08-08"
+    res = parse_claim_text("Claim No: CLM-1\nInsurer: X\nProcedure: MRI\nRejection Code: MED-NEC\nRejection date: 08/09/2026")
+    assert res["denialDate"] == "2026-09-08"  # day-first
 
 
 # --- clinical extractor LLM fallback --------------------------------------

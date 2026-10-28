@@ -3,10 +3,10 @@ const { summarizeOutcomes } = require("./outcomes");
 
 describe("summarizeOutcomes", () => {
   const rows = [
-    { outcome: "WON", recoveredAmount: 2400, amount: 2400, denialCode: "CO-50", payer: "ABC", classification: "Strong" },
-    { outcome: "PARTIAL", recoveredAmount: 500, amount: 1000, denialCode: "CO-50", payer: "ABC", classification: "Moderate" },
-    { outcome: "LOST", recoveredAmount: 0, amount: 600, denialCode: "CO-197", payer: "XYZ", classification: "Weak" },
-    { outcome: "PENDING", recoveredAmount: null, amount: 900, denialCode: "CO-16", payer: "XYZ", classification: "Strong" },
+    { outcome: "WON", recoveredAmount: 2400, amount: 2400, denialCode: "MED-NEC", payer: "Bharat Suraksha", classification: "Strong" },
+    { outcome: "PARTIAL", recoveredAmount: 500, amount: 1000, denialCode: "MED-NEC", payer: "Bharat Suraksha", classification: "Moderate" },
+    { outcome: "LOST", recoveredAmount: 0, amount: 600, denialCode: "CASHLESS-DENIED", payer: "Sahyog General", classification: "Weak" },
+    { outcome: "PENDING", recoveredAmount: null, amount: 900, denialCode: "DOCS-INCOMPLETE", payer: "Sahyog General", classification: "Strong" },
   ];
 
   it("computes totals, win rate, and recovery rate over decided appeals only", () => {
@@ -17,8 +17,8 @@ describe("summarizeOutcomes", () => {
 
   it("groups win rates by denial code and orders classifications strongest first", () => {
     const s = summarizeOutcomes(rows);
-    expect(s.byDenialCode[0]).toMatchObject({ key: "CO-50", decided: 2, wins: 2, winRate: 100 });
-    expect(s.byDenialCode.find((g) => g.key === "CO-197").winRate).toBe(0);
+    expect(s.byDenialCode[0]).toMatchObject({ key: "MED-NEC", decided: 2, wins: 2, winRate: 100 });
+    expect(s.byDenialCode.find((g) => g.key === "CASHLESS-DENIED").winRate).toBe(0);
     expect(s.byClassification.map((g) => g.key)).toEqual(["Strong", "Moderate", "Weak"]);
   });
 

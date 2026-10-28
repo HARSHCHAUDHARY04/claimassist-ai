@@ -1,30 +1,36 @@
-EXPLANATION OF BENEFITS (EOB) — SYNTHETIC DEMO DATA
+CLAIM REJECTION LETTER — SYNTHETIC DEMO DATA
 =====================================================
-Payer: ABC Health Insurance
-Claim ID: CLM-2026-001
-Patient Name: John Doe (Synthetic)
+Insurer: Bharat Suraksha Health Insurance Ltd.
+TPA: Swasthya Claims TPA Pvt. Ltd. (fictional)
+Claim No: CLM-2026-001
+Policy No: BSHI/AP/2024/0098123
+Patient Name: Rajesh Kumar (Synthetic)
 Patient ID: PT-10045
-Provider: Dr. Sarah Mitchell, MD — Orthopedic Spine Center
-Date of Service: 2026-07-29
-Procedure: MRI Lumbar Spine
-Procedure Code: CPT 72148
-Diagnosis Code: M54.16 (Radiculopathy, lumbar region)
+Hospital: Sanjeevani Multispeciality Hospital, Pune
+Treating Doctor: Dr. Anjali Deshpande, MS (Ortho)
+Date of Admission: 29/07/2026
+Date of Discharge: 01/08/2026
+Procedure: Lumbar Microdiscectomy (L4-L5)
+Package Code: PKG SPN-0412
+ICD-10 Code: M51.16 (Lumbar disc disorder with radiculopathy)
 
-Billed Amount: $2,400.00
-Allowed Amount: $0.00
-Paid Amount: $0.00
-Patient Responsibility: $0.00
+Claimed Amount: ₹2,45,000.00
+Approved Amount: ₹0.00
 
-DENIAL CODE: CO-50
-DENIAL REASON: These are non-covered services because this is not deemed a
-'medical necessity' by the payer.
+REJECTION CODE: MED-NEC
+REASON FOR REJECTION: Surgery not medically necessary as per policy terms.
 
-EOB EXPLANATION:
-"The submitted documentation does not sufficiently establish medical
-necessity for the requested lumbar spine MRI under the member's plan
-policy. Please submit additional clinical documentation, including
-duration of symptoms and conservative treatment history, if you wish to
-appeal this determination."
+REMARKS:
+"The submitted records do not establish that surgery was medically
+necessary under the insured's policy. An adequate trial of conservative
+management is not evident. If you wish to contest this decision, please
+submit the treating doctor's notes, including duration of symptoms and
+conservative treatment history, to our Grievance Redressal Officer."
 
-Claim received: 2026-08-01
-Determination date: 2026-08-08
+Claim received: 02/08/2026
+Rejection date: 08/08/2026
+
+This decision has been taken with the approval of the Claims Review
+Committee. If you are not satisfied, you may write to our Grievance
+Redressal Officer. If the grievance is not resolved, you may approach the
+IRDAI Bima Bharosa portal or the Insurance Ombudsman.

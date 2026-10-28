@@ -1,0 +1,39 @@
+--- PAGE 1 ---
+PATIENT CLINICAL NOTE (SYNTHETIC DEMO DATA)
+Patient: Rajesh Kumar (Synthetic)
+Patient ID: PT-10045
+Hospital: Sanjeevani Multispeciality Hospital, Pune
+Treating Doctor: Dr. Anjali Deshpande, MS (Ortho) - Spine Unit
+Date of Note: 2026-07-28
+
+CHIEF COMPLAINT
+Persistent lower back pain radiating to the left leg.
+
+HISTORY OF PRESENT ILLNESS
+Patient has experienced severe lower back pain for 8 weeks. Pain is described as constant, radiating intermittently into the left leg, and rated 7/10 on average. The patient completed six weeks of physiotherapy (2 sessions per week) beginning 2026-06-01, focused on core stabilisation and stretching. Despite consistent attendance, the patient reports no meaningful reduction in pain or function.
+
+NSAID medication (ibuprofen 600mg TDS) was prescribed for four weeks starting 2026-06-05 and did not provide sufficient improvement in symptoms.
+
+INVESTIGATIONS
+MRI lumbar spine (2026-07-22): posterolateral disc prolapse at L4-L5 compressing the left L5 nerve root.
+
+ASSESSMENT
+1. Lumbar disc prolapse L4-L5 with left L5 radiculopathy, symptoms persistent x 8 weeks.
+2. Failure of conservative management (physiotherapy and NSAIDs).
+
+PLAN
+Physician recommends lumbar microdiscectomy (L4-L5) due to persistent symptoms and failure of conservative treatment. Admission planned for 2026-07-29.
+
+Signed: Dr. Anjali Deshpande, MS (Ortho) (2026-07-28)
+
+--- PAGE 2 ---
+TREATMENT HISTORY ADDENDUM
+
+2026-06-01 to 2026-07-13: Physiotherapy, 12 sessions total, Kothrud Physio Centre.
+Physiotherapist notes: Minimal improvement in range of motion. Patient continues to report pain levels of 6-8/10 despite compliance with home exercise plan.
+
+2026-06-05 to 2026-07-03: Ibuprofen 600mg TDS (NSAID trial).
+Follow-up note (2026-07-05): Patient reports NSAID course completed with no significant improvement in pain. Discontinued due to lack of efficacy.
+
+--- PAGE 3 ---
+2026-07-20: Follow-up visit - persistent symptoms confirmed, no new injury. Physician documents medical necessity for surgical management.

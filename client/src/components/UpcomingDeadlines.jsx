@@ -1,6 +1,7 @@
 import React from "react";
 import { CalendarClock, CheckCircle2 } from "lucide-react";
 import DeadlineBadge from "./DeadlineBadge";
+import { formatINR } from "../utils/format";
 
 // Open claims whose appeal deadline has passed or is within 30 days.
 export default function UpcomingDeadlines({ items, onOpenClaim }) {
@@ -27,7 +28,7 @@ export default function UpcomingDeadlines({ items, onOpenClaim }) {
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-ink-900 dark:text-slate-100 mono">{c.claimId}</p>
                   <p className="text-xs text-ink-500 dark:text-slate-400 truncate">
-                    {c.payer}{c.patientName ? ` · ${c.patientName}` : ""} · ${(c.amount || 0).toLocaleString()}
+                    {c.payer}{c.patientName ? ` · ${c.patientName}` : ""} · {formatINR(c.amount)}
                   </p>
                 </div>
                 <DeadlineBadge deadline={c.deadline} date={c.appealDeadline} />

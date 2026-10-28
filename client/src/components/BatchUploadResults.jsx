@@ -2,6 +2,7 @@ import React from "react";
 import { motion } from "framer-motion";
 import { ListOrdered, X, AlertCircle } from "lucide-react";
 import DeadlineBadge from "./DeadlineBadge";
+import { formatINR } from "../utils/format";
 
 const RESOLUTION_LABEL = {
   appeal: "Appeal",
@@ -36,10 +37,10 @@ export default function BatchUploadResults({ result, onOpenClaim, onClose }) {
               <tr className="bg-surface-muted dark:bg-slate-800/60 text-left text-xs text-ink-500 dark:text-slate-400 uppercase tracking-wide">
                 <th className="px-4 py-2 font-medium">#</th>
                 <th className="px-4 py-2 font-medium">Claim</th>
-                <th className="px-4 py-2 font-medium">Denial</th>
+                <th className="px-4 py-2 font-medium">Rejection</th>
                 <th className="px-4 py-2 font-medium">Next Step</th>
                 <th className="px-4 py-2 font-medium text-right">Amount</th>
-                <th className="px-4 py-2 font-medium text-right" title="Typical overturn likelihood for the denial code × amount">Est. Recoverable</th>
+                <th className="px-4 py-2 font-medium text-right" title="Typical overturn likelihood for the rejection reason × amount">Est. Recoverable</th>
                 <th className="px-4 py-2 font-medium">Due</th>
               </tr>
             </thead>
@@ -60,8 +61,8 @@ export default function BatchUploadResults({ result, onOpenClaim, onClose }) {
                     {c.denialCategory && <p className="text-xs text-ink-500 dark:text-slate-400">{c.denialCategory}</p>}
                   </td>
                   <td className="px-4 py-2.5 text-ink-700 dark:text-slate-300">{RESOLUTION_LABEL[c.resolution] || "Review"}</td>
-                  <td className="px-4 py-2.5 text-right text-ink-700 dark:text-slate-300 tabular-nums">${(c.amount || 0).toLocaleString()}</td>
-                  <td className="px-4 py-2.5 text-right font-semibold text-ink-900 dark:text-white tabular-nums">${(c.priorityScore || 0).toLocaleString()}</td>
+                  <td className="px-4 py-2.5 text-right text-ink-700 dark:text-slate-300 tabular-nums">{formatINR(c.amount)}</td>
+                  <td className="px-4 py-2.5 text-right font-semibold text-ink-900 dark:text-white tabular-nums">{formatINR(c.priorityScore)}</td>
                   <td className="px-4 py-2.5"><DeadlineBadge deadline={c.deadline} date={c.appealDeadline} /></td>
                 </tr>
               ))}

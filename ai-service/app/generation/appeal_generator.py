@@ -1,5 +1,6 @@
 """
-AppealGenerator: assembles the final appeal letter.
+AppealGenerator: assembles the final grievance / appeal letter to an Indian
+health insurer's Grievance Redressal Officer.
 
 Grounding strategy: this module first deterministically builds a fully
 evidence-backed draft (every clinical/policy claim traceable to a citation,
@@ -16,11 +17,12 @@ from datetime import date
 from typing import Dict, Any, List
 
 from app.services.llm_provider import get_llm_provider
+from app.utils.currency import format_inr
 
 DRAFT_LABEL = "AI-GENERATED DRAFT — REQUIRES HUMAN REVIEW"
 
 SYSTEM_PROMPT = (
-    "You are formatting a healthcare claim appeal letter. You MUST NOT add, "
+    "You are formatting a grievance letter contesting an Indian health insurance claim rejection. You MUST NOT add, "
     "infer, or embellish any clinical fact, policy section, test result, "
     "diagnosis, treatment detail, or citation that is not already explicitly "
     "present in the provided draft. You may only improve grammar, tone, and "
@@ -43,7 +45,7 @@ def build_appeal_draft(
     matched_requirements: List[Dict[str, Any]],
     appealability: Dict[str, Any],
 ) -> Dict[str, Any]:
-    today = date.today().isoformat()
+    today = date.today().strftime("%d %B %Y")
     missing = [r for r in matched_requirements if r["status"] == "NOT_FOUND"]
     satisfied = [r for r in matched_requirements if r["status"] in ("MATCH", "PARTIAL")]
 
@@ -76,32 +78,34 @@ def build_appeal_draft(
     strategy = (denial_info.get("appealStrategy") or "").strip()
     basis_section = f"\nBASIS FOR APPEAL\n{strategy}\n" if strategy else ""
 
+    payer = claim.get('payer') or 'the Insurer'
     letter = f"""{DRAFT_LABEL}
 
 Date: {today}
-Payer: {claim.get('payer', 'N/A')}
-Claim ID: {claim.get('claimId', 'N/A')}
-Patient Identifier: {claim.get('patientId', 'N/A')}
-Provider: {claim.get('provider', 'N/A')}
+To: The Grievance Redressal Officer, {payer}
+Claim No.: {claim.get('claimId', 'N/A')}
+Patient / Member ID: {claim.get('patientId', 'N/A')}
+Hospital: {claim.get('provider', 'N/A')}
+Claimed Amount: {format_inr(claim.get('amount'))}
 
-Subject: Request for Reconsideration — Denied Claim {claim.get('claimId', 'N/A')}
+Subject: Grievance against rejection of Claim No. {claim.get('claimId', 'N/A')} — request for review and settlement
 
-To the {claim.get('payer', 'Insurance')} Appeals Department,
+Dear Sir/Madam,
 
-This letter requests reconsideration of the denial of claim {claim.get('claimId', 'N/A')} \
-for {claim.get('procedure', 'the requested service')}, dated {claim.get('dateOfService', 'N/A')}, \
-which was denied under code {denial_info.get('code', 'N/A')} ({denial_info.get('category', 'N/A')}).
+We write to contest the rejection of the above claim for {claim.get('procedure', 'the treatment received')} \
+(date of admission {claim.get('dateOfService', 'N/A')}), which was rejected under reason \
+{denial_info.get('code', 'N/A')} ({denial_info.get('category', 'N/A')}).
 
-SUMMARY OF DENIAL
-The claim was denied on the basis that {denial_info.get('explanation', 'the stated reason was not met')}.
+SUMMARY OF REJECTION
+{denial_info.get('explanation', 'The insurer did not state a specific reason.')}
 {basis_section}
 CLINICAL JUSTIFICATION
 {chr(10).join(clinical_justification_lines)}
 
 POLICY-BASED JUSTIFICATION
-{chr(10).join(policy_justification_lines) if policy_justification_lines else '- No specific policy requirements were retrieved for this denial code.'}
+{chr(10).join(policy_justification_lines) if policy_justification_lines else '- No specific policy clauses were retrieved for this rejection reason.'}
 
-EVIDENCE MAPPING (Requirement → Status → Evidence)
+EVIDENCE MAPPING (Policy condition → Status → Evidence)
 {chr(10).join(evidence_mapping_lines)}
 
 MISSING OR UNVERIFIED DOCUMENTATION
@@ -109,26 +113,32 @@ MISSING OR UNVERIFIED DOCUMENTATION
 
 APPEALABILITY ASSESSMENT
 This claim was scored {appealability['score']}% ({appealability['classification']}) based on policy \
-requirement satisfaction, clinical evidence strength, documentation completeness, and denial \
+condition satisfaction, clinical evidence strength, documentation completeness, and rejection-reason \
 specificity. {appealability['disclaimer']}
 
-REQUEST FOR RECONSIDERATION
-Based on the clinical and policy-based evidence summarized above, we respectfully request that \
-{claim.get('payer', 'Insurance')} reconsider its determination and approve coverage for the above-referenced \
-service.
+REQUEST
+Based on the clinical and policy evidence above, we request that {payer} review the rejection and \
+settle the claim. If the rejection is upheld, we request a written reply stating the specific policy \
+clause relied upon.
 
-SUPPORTING DOCUMENTATION ENCLOSED
-- Clinical notes and treatment history
-- Relevant policy sections cited above
-- Original claim/EOB
+ESCALATION
+If we do not receive a reply within the timeline prescribed by IRDAI, or the reply is not satisfactory, \
+we intend to escalate this grievance through IRDAI's Bima Bharosa portal and, if needed, to the \
+Insurance Ombudsman under the Insurance Ombudsman Rules, 2017.
 
-Sincerely,
-Billing Department, on behalf of {claim.get('provider', 'the treating provider')}
+DOCUMENTS ENCLOSED
+- Discharge summary, indoor case papers and treating doctor's notes
+- Investigation reports and itemised hospital bill
+- Copy of the policy schedule and the clauses cited above
+- Copy of the claim rejection letter
+
+Yours faithfully,
+Claims Desk, on behalf of {claim.get('provider', 'the treating hospital')}
 
 ---
 {DRAFT_LABEL}. This letter was generated using AI-assisted analysis of the submitted claim, \
 policy documents, and clinical notes. It does not constitute legal or medical advice and must \
-be reviewed, edited as needed, and approved by authorized billing personnel before submission.
+be reviewed, edited as needed, and approved by authorised claims personnel before submission.
 """
 
     llm = get_llm_provider()

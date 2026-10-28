@@ -1,11 +1,14 @@
-// Appeal filing deadlines.
+// Grievance / escalation deadlines for Indian health insurance claims.
 //
-// Payers typically allow 60-180 days from the denial to file an appeal. The
-// window counts from the denial (determination) date when we have it. If not,
-// we fall back to the date of service, which is always earlier, so the
+// After a rejection, the insured first files a grievance with the insurer's
+// Grievance Redressal Officer. If it isn't resolved, a complaint to the
+// Insurance Ombudsman must be filed within one year of the insurer's reply
+// (Insurance Ombudsman Rules, 2017). We treat the rejection letter as that
+// reply and count one year from the rejection date. Without a rejection date
+// we fall back to the date of admission, which is always earlier, so the
 // deadline we show errs on the side of being too early rather than too late.
 
-const DEFAULT_APPEAL_WINDOW_DAYS = 180;
+const DEFAULT_APPEAL_WINDOW_DAYS = 365;
 const URGENT_DAYS = 14;
 const SOON_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -13,7 +16,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // Once the appeal has been submitted or decided, the filing deadline no longer applies.
 const DEADLINE_CLOSED_STATUSES = new Set(["APPEAL_SUBMITTED", "RECOVERED", "DENIAL_UPHELD"]);
 
-// Accepts "YYYY-MM-DD", "M/D/YYYY", "M/D/YY", or a Date. Returns a UTC-midnight Date or null.
+// Accepts "YYYY-MM-DD", day-first "DD/MM/YYYY", "DD-MM-YY" etc., or a Date. Returns a UTC-midnight Date or null.
 function parseLooseDate(value) {
   if (!value) return null;
   if (value instanceof Date) return isNaN(value) ? null : value;
@@ -22,10 +25,10 @@ function parseLooseDate(value) {
   let m = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (m) return utcDate(+m[1], +m[2], +m[3]);
 
-  m = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/);
+  m = str.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})$/);
   if (m) {
     const year = m[3].length === 2 ? 2000 + +m[3] : +m[3];
-    return utcDate(year, +m[1], +m[2]);
+    return utcDate(year, +m[2], +m[1]);
   }
   return null;
 }

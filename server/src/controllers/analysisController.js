@@ -39,7 +39,7 @@ const analyzeClaim = asyncHandler(async (req, res) => {
     if (policy) {
       policyId = policy.policyId;
     } else {
-      return res.status(422).json({ success: false, error: `No indexed policy found for payer "${claim.payer}".` });
+      return res.status(422).json({ success: false, error: `No indexed policy found for insurer "${claim.payer}".` });
     }
   }
 
@@ -206,7 +206,7 @@ const chatWithClaim = asyncHandler(async (req, res) => {
   const analysis = await Analysis.findOne({ claimId: claim.claimId });
   const policyId = await resolvePolicyId(claim, analysis);
   if (!policyId) {
-    return res.status(422).json({ success: false, error: `No indexed policy found for payer "${claim.payer}".` });
+    return res.status(422).json({ success: false, error: `No indexed policy found for insurer "${claim.payer}".` });
   }
 
   const history = (Array.isArray(req.body.history) ? req.body.history : [])

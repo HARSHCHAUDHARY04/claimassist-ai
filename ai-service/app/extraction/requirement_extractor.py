@@ -22,7 +22,7 @@ REQUIREMENT_SIGNAL_PATTERN = re.compile(
 LABEL_RULES = [
     (r"persist(ed)?\s+for\s+at\s+least|duration\s+of\s+symptoms|six\s*\(?6\)?\s*weeks", "symptom_duration"),
     (r"fail(ed|ure)\s+to\s+produce|meaningful\s+improvement|intolerant", "treatment_failure"),
-    (r"conservative\s+treatment|physical\s+therapy|pharmacologic", "conservative_treatment"),
+    (r"conservative\s+(?:\([^)]*\)\s+)?treatment|physical\s+therapy|physiotherapy|pharmacologic", "conservative_treatment"),
     (r"physician.{0,20}document|clinical\s+rationale|advanced\s+imaging", "physician_documentation"),
 ]
 

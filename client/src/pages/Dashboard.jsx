@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { FileText, AlertTriangle, TrendingUp, FileCheck2, DollarSign, CheckCircle2, Clock, Sparkles, BadgeDollarSign } from "lucide-react";
+import { FileText, AlertTriangle, TrendingUp, FileCheck2, IndianRupee, CheckCircle2, Clock, Sparkles, BadgeIndianRupee } from "lucide-react";
 import DashboardLayout from "../layouts/DashboardLayout";
 import StatCard from "../components/StatCard";
 import UpcomingDeadlines from "../components/UpcomingDeadlines";
@@ -85,8 +85,8 @@ export default function Dashboard() {
             <StatCard
               label="Potential Recovery"
               value={stats.potentialRecovery}
-              prefix="$"
-              icon={DollarSign}
+              prefix="₹"
+              icon={IndianRupee}
               accent="green"
               onClick={() => navigate("/analytics")}
             />
@@ -95,8 +95,8 @@ export default function Dashboard() {
             <StatCard
               label="Recovered to Date"
               value={stats.outcomes?.totalRecovered || 0}
-              prefix="$"
-              icon={BadgeDollarSign}
+              prefix="₹"
+              icon={BadgeIndianRupee}
               accent="green"
               onClick={() => navigate("/analytics")}
             />
@@ -116,7 +116,7 @@ export default function Dashboard() {
                 node: <ClaimsByStatusChart data={stats.claimsByStatus} onBarClick={(status) => navigate(`/claims?status=${encodeURIComponent(status)}`)} />,
               },
               {
-                title: "Denial Codes Distribution",
+                title: "Rejection Codes Distribution",
                 sub: stats.denialCodeDistribution.length ? "Click a slice to view matching claims" : undefined,
                 node: stats.denialCodeDistribution.length ? (
                   <DenialCodeDistributionChart data={stats.denialCodeDistribution} onSliceClick={(code) => navigate(`/claims?q=${encodeURIComponent(code)}`)} />

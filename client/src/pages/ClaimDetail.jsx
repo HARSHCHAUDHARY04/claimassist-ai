@@ -22,7 +22,7 @@ import ChatTab from "../components/claim-tabs/ChatTab";
 import ComparePoliciesTab from "../components/claim-tabs/ComparePoliciesTab";
 
 const TABS = [
-  "Overview", "Denial Analysis", "Policy Evidence", "Clinical Evidence",
+  "Overview", "Rejection Analysis", "Policy Evidence", "Clinical Evidence",
   "AI Analysis", "Ask AI", "Compare Policies", "Appeal", "Documents", "History",
 ];
 
@@ -201,7 +201,7 @@ export default function ClaimDetail() {
           aria-labelledby={`tab-${tab.toLowerCase().replace(/\s+/g, "-")}`}
         >
           {tab === "Overview" && <OverviewTab claim={claim} onClaimUpdated={setClaim} />}
-          {tab === "Denial Analysis" && <DenialAnalysisTab analysis={analysis} />}
+          {tab === "Rejection Analysis" && <DenialAnalysisTab analysis={analysis} />}
           {tab === "Policy Evidence" && <PolicyEvidenceTab analysis={analysis} />}
           {tab === "Clinical Evidence" && <ClinicalEvidenceTab analysis={analysis} />}
           {tab === "AI Analysis" && <AIAnalysisTab analysis={analysis} />}

@@ -8,7 +8,7 @@ dataset.py and writes the results to evaluation/RESULTS.md.
 
 What is measured:
   1. Clinical evidence extraction - precision / recall / F1 per field.
-  2. Claim (EOB) parsing - per-field accuracy.
+  2. Claim rejection-letter parsing - per-field accuracy.
   3. Policy retrieval (RAG) - Hit@1, Hit@3, MRR and Recall@6 for the real
      MiniLM embedding retriever, compared with a TF-IDF keyword baseline.
   4. Requirement matching - accuracy of MATCH / PARTIAL / NOT_FOUND against
@@ -307,7 +307,7 @@ def main(argv=None):
         "",
         f"Generated {date.today().isoformat()} by `python -m evaluation.evaluate`. "
         f"Dataset: `evaluation/dataset.py` ({len(dataset.CLINICAL_CASES)} clinical notes, "
-        f"{len(dataset.CLAIM_CASES)} EOBs, {len(dataset.RETRIEVAL_QUERIES)} retrieval queries over "
+        f"{len(dataset.CLAIM_CASES)} rejection letters, {len(dataset.RETRIEVAL_QUERIES)} retrieval queries over "
         f"{len(dataset.POLICIES)} policies, {len(dataset.MATCH_CASES)} end-to-end cases). "
         "All data is synthetic and hand-labelled; LLM fallback disabled (mock provider), so these numbers "
         "measure the deterministic pipeline. Hard cases are included on purpose.",
@@ -316,7 +316,7 @@ def main(argv=None):
         "",
         md_table(["Field", "TP", "FP", "FN", "Precision", "Recall", "F1"], clinical["rows"]),
         "",
-        "## 2. Claim / EOB parsing (regex, no LLM)",
+        "## 2. Claim rejection-letter parsing (regex, no LLM)",
         "",
         md_table(["Field", "Correct", "Accuracy"], claims["rows"]),
         "",

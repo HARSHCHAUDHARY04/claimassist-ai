@@ -12,6 +12,7 @@ import { SkeletonCard } from "../components/Skeletons";
 import api, { errorMessage } from "../services/api";
 import { useToast } from "../context/ToastContext";
 import { useAuth } from "../context/AuthContext";
+import { formatINR } from "../utils/format";
 
 export default function AppealReview() {
   const { claimId } = useParams();
@@ -170,14 +171,14 @@ export default function AppealReview() {
             <ScoreGauge score={analysis.appealability.score} classification={analysis.appealability.classification} size={92} strokeWidth={9} />
             <div className="grid grid-cols-2 gap-3 text-sm flex-1">
               <div><p className="text-xs text-ink-400 dark:text-slate-400">Claim ID</p><p className="text-ink-900 dark:text-slate-100 font-medium mono">{claim.claimId}</p></div>
-              <div><p className="text-xs text-ink-400 dark:text-slate-400">Payer</p><p className="text-ink-900 dark:text-slate-100 font-medium">{claim.payer}</p></div>
+              <div><p className="text-xs text-ink-400 dark:text-slate-400">Insurer</p><p className="text-ink-900 dark:text-slate-100 font-medium">{claim.payer}</p></div>
               <div><p className="text-xs text-ink-400 dark:text-slate-400">Procedure</p><p className="text-ink-900 dark:text-slate-100 font-medium">{claim.procedure}</p></div>
-              <div><p className="text-xs text-ink-400 dark:text-slate-400">Amount</p><p className="text-ink-900 dark:text-slate-100 font-medium">${(claim.amount || 0).toLocaleString()}</p></div>
+              <div><p className="text-xs text-ink-400 dark:text-slate-400">Amount</p><p className="text-ink-900 dark:text-slate-100 font-medium">{formatINR(claim.amount)}</p></div>
             </div>
           </div>
 
           <div className="card p-5">
-            <h3 className="text-sm font-semibold text-ink-900 dark:text-slate-100 mb-2">Denial</h3>
+            <h3 className="text-sm font-semibold text-ink-900 dark:text-slate-100 mb-2">Rejection</h3>
             <p className="text-sm text-ink-700 dark:text-slate-300 mono mb-1">{analysis.denialInfo.code} — {analysis.denialInfo.category}</p>
             <p className="text-sm text-ink-500 dark:text-slate-400">{analysis.denialInfo.explanation}</p>
           </div>
@@ -253,7 +254,10 @@ export default function AppealReview() {
 
           <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t border-surface-border dark:border-slate-800">
             {!appeal.outcome && isOwnDraft && (
-              <p className="w-full text-xs text-ink-500">You generated this draft, so another user must approve it.</p>
+              <div className="w-full rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
+                <strong>Second approval required.</strong> You generated this draft, so a different team member
+                (for example a Reviewer) must open this appeal and approve it. You can still edit, regenerate or reject it.
+              </div>
             )}
             {!appeal.outcome && (
               <>

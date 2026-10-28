@@ -7,6 +7,7 @@ import { SkeletonTable } from "../components/Skeletons";
 import { useAuth } from "../context/AuthContext";
 import api, { errorMessage } from "../services/api";
 import { useToast } from "../context/ToastContext";
+import { formatDate } from "../utils/format";
 
 export default function UserManagement() {
   const { user: currentUser } = useAuth();
@@ -247,7 +248,7 @@ export default function UserManagement() {
 
                       {/* Joined Date */}
                       <td className="px-4 py-3 whitespace-nowrap text-xs text-ink-500 dark:text-slate-400 font-mono">
-                        {new Date(u.createdAt).toLocaleDateString()}
+                        {formatDate(u.createdAt)}
                       </td>
 
                       {/* Actions */}

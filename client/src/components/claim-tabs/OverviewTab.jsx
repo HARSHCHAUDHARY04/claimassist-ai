@@ -6,9 +6,10 @@ import { Field } from "./Shared";
 import api, { errorMessage } from "../../services/api";
 import { useToast } from "../../context/ToastContext";
 import { useAuth } from "../../context/AuthContext";
+import { formatINR, formatDate } from "../../utils/format";
 
 function formatUTCDate(value) {
-  return value ? new Date(value).toLocaleDateString(undefined, { timeZone: "UTC", year: "numeric", month: "short", day: "numeric" }) : "—";
+  return value ? formatDate(value, { timeZone: "UTC" }) : "—";
 }
 
 export default function OverviewTab({ claim, onClaimUpdated }) {
@@ -17,11 +18,11 @@ export default function OverviewTab({ claim, onClaimUpdated }) {
       <div className="card p-6 grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
         <Field label="Claim ID" value={claim.claimId} />
         <Field label="Patient" value={claim.patientName || claim.patientId} />
-        <Field label="Payer" value={claim.payer} />
+        <Field label="Insurer" value={claim.payer} />
         <Field label="Procedure" value={`${claim.procedure} ${claim.procedureCode ? `(${claim.procedureCode})` : ""}`} />
-        <Field label="Amount" value={`$${(claim.amount || 0).toLocaleString()}`} />
-        <Field label="Denial Code" value={claim.denialCode} />
-        <Field label="Date of Service" value={claim.dateOfService} />
+        <Field label="Amount" value={formatINR(claim.amount)} />
+        <Field label="Rejection Code" value={claim.denialCode} />
+        <Field label="Date of Admission" value={claim.dateOfService} />
         <Field label="Provider" value={claim.provider} />
         <Field label="Status" value={<StatusBadge status={claim.status} />} />
       </div>
@@ -47,7 +48,7 @@ function DeadlinePanel({ claim, onClaimUpdated }) {
       });
       onClaimUpdated?.(res.data.data);
       setEditing(false);
-      toast.success("Appeal deadline updated.");
+      toast.success("Escalation deadline updated.");
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
@@ -71,7 +72,7 @@ function DeadlinePanel({ claim, onClaimUpdated }) {
       {editing ? (
         <form onSubmit={save} className="grid sm:grid-cols-3 gap-4 items-end">
           <div>
-            <label className="label" htmlFor="denialDate">Denial Date</label>
+            <label className="label" htmlFor="denialDate">Rejection Date</label>
             <input
               id="denialDate"
               type="date"
@@ -81,7 +82,7 @@ function DeadlinePanel({ claim, onClaimUpdated }) {
             />
           </div>
           <div>
-            <label className="label" htmlFor="appealWindowDays">Payer Appeal Window (days)</label>
+            <label className="label" htmlFor="appealWindowDays">Escalation Window (days)</label>
             <input
               id="appealWindowDays"
               type="number"
@@ -100,7 +101,7 @@ function DeadlinePanel({ claim, onClaimUpdated }) {
         </form>
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          <Field label="Denial Date" value={claim.denialDate || "Not on file"} />
+          <Field label="Rejection Date" value={claim.denialDate || "Not on file"} />
           <Field label="Appeal Window" value={`${claim.appealWindowDays || 180} days`} />
           <Field label="File Appeal By" value={formatUTCDate(claim.appealDeadline)} />
           <Field

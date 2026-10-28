@@ -1,6 +1,7 @@
 import React from "react";
 import { CalendarClock } from "lucide-react";
 import { deadlineLabel } from "../utils/deadline";
+import { formatDate } from "../utils/format";
 
 const STYLES = {
   overdue: "bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300",
@@ -14,7 +15,7 @@ const STYLES = {
 export default function DeadlineBadge({ deadline, date, className = "" }) {
   const label = deadlineLabel(deadline);
   if (!label) return null;
-  const title = date ? `Appeal deadline: ${new Date(date).toLocaleDateString(undefined, { timeZone: "UTC" })}` : undefined;
+  const title = date ? `Escalation deadline: ${formatDate(date, { timeZone: "UTC" })}` : undefined;
   return (
     <span
       title={title}

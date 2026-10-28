@@ -3,6 +3,7 @@ import { History, RotateCcw, Loader2, Sparkles, Pencil, Undo2, X } from "lucide-
 import DiffView from "./DiffView";
 import api, { errorMessage } from "../../services/api";
 import { useToast } from "../../context/ToastContext";
+import { formatDateTime } from "../../utils/format";
 
 const SOURCE_META = {
   generated: { label: "AI generated", icon: Sparkles },
@@ -59,7 +60,7 @@ export default function VersionHistory({ appeal, onRestored, onClose }) {
   const versions = detail?.versions || [];
   const chosen = selected != null ? versions[selected] : null;
   const who = (v) => v.editedBy?.name || "System";
-  const when = (d) => (d ? new Date(d).toLocaleString() : "");
+  const when = (d) => (d ? formatDateTime(d) : "");
 
   return (
     <div className="card p-5">

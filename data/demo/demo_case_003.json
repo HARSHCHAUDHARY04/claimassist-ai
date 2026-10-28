@@ -1,35 +1,35 @@
 {
   "patient": {
     "patientId": "PT-10047",
-    "name": "Robert Chen",
+    "name": "Arjun Mehta",
     "isSynthetic": true
   },
   "claim": {
     "claimId": "CLM-2026-003",
     "patientId": "PT-10047",
-    "patientName": "Robert Chen",
-    "payer": "Summit Care Insurance",
-    "procedure": "MRI Lumbar Spine",
-    "procedureCode": "CPT 72148",
-    "diagnosisCode": "M54.17",
-    "denialCode": "CO-197",
-    "denialReason": "Precertification/authorization absent",
-    "amount": 2650,
+    "patientName": "Arjun Mehta",
+    "payer": "Sahyog General Insurance Ltd.",
+    "procedure": "Lumbar Microdiscectomy (L5-S1)",
+    "procedureCode": "PKG SPN-0413",
+    "diagnosisCode": "M51.17",
+    "denialCode": "CASHLESS-DENIED",
+    "denialReason": "Cashless pre-authorisation not approved before admission",
+    "amount": 285000,
     "dateOfService": "2026-08-20",
     "denialDate": "2026-09-01",
-    "provider": "Dr. Priya Raman, MD - Summit Spine Associates",
-    "eobExplanation": "The MRI was performed before prior authorization was obtained.",
+    "provider": "Shree Krishna Spine & Ortho Hospital, Ahmedabad (Dr. Kavita Iyer, MS Ortho)",
+    "eobExplanation": "The patient was admitted for planned surgery before cashless pre-authorisation was approved.",
     "status": "UPLOADED"
   },
   "policy": {
-    "policyName": "Summit Care - Lumbar Spine MRI UM Policy",
-    "payer": "Summit Care Insurance",
-    "policyType": "Prior Authorization",
+    "policyName": "Sahyog General - Lumbar Spine Surgery Pre-Authorisation Guideline",
+    "payer": "Sahyog General Insurance Ltd.",
+    "policyType": "Pre-Authorisation",
     "version": "2026.1",
-    "sourceFile": "summit_lumbar_mri_policy.txt"
+    "sourceFile": "sahyog_lumbar_surgery_preauth_policy.txt"
   },
   "clinicalDocument": {
-    "title": "Patient Clinical Notes - Robert Chen",
-    "sourceFile": "robert_chen_clinical_notes.txt"
+    "title": "Patient Clinical Notes - Arjun Mehta",
+    "sourceFile": "arjun_mehta_clinical_notes.txt"
   }
 }

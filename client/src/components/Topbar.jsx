@@ -182,7 +182,7 @@ export default function Topbar({ title, onMenuToggle }) {
               onChange={(e) => setQuery(e.target.value)}
               onFocus={() => setSearchOpen(true)}
               onKeyDown={handleSearchKeyDown}
-              placeholder="Search claims by ID, patient, payer…"
+              placeholder="Search claims by ID, patient, insurer…"
               className="bg-transparent text-sm outline-none w-full placeholder:text-ink-400 dark:placeholder:text-slate-500 text-ink-900 dark:text-slate-100"
             />
           </div>

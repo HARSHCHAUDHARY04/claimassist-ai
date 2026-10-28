@@ -144,7 +144,7 @@ const OUTCOME_CLAIM_STATUS = {
   LOST: "DENIAL_UPHELD",
 };
 
-// Records what happened after the approved appeal went to the payer:
+// Records what happened after the approved appeal went to the insurer:
 // PENDING (submitted, awaiting decision), WON, PARTIAL, or LOST.
 const recordOutcome = asyncHandler(async (req, res) => {
   const { outcome, notes } = req.body;
@@ -155,7 +155,7 @@ const recordOutcome = asyncHandler(async (req, res) => {
   const appeal = await Appeal.findById(req.params.id);
   if (!appeal) return res.status(404).json({ success: false, error: "Appeal not found." });
   if (appeal.status !== "APPROVED") {
-    return res.status(422).json({ success: false, error: "Only an approved appeal can be submitted to the payer." });
+    return res.status(422).json({ success: false, error: "Only an approved appeal can be submitted to the insurer." });
   }
   const claim = await Claim.findOne({ claimId: appeal.claimId });
   if (!claim) return res.status(422).json({ success: false, error: "Claim for this appeal no longer exists." });
@@ -173,7 +173,7 @@ const recordOutcome = asyncHandler(async (req, res) => {
     return res.status(422).json({ success: false, error: `Recovered amount must be between 0 and the billed $${billed}.` });
   }
   if (outcome === "PARTIAL" && (recoveredAmount === 0 || recoveredAmount === billed)) {
-    return res.status(422).json({ success: false, error: "A partial recovery must be more than $0 and less than the billed amount." });
+    return res.status(422).json({ success: false, error: "A partial recovery must be more than ₹0 and less than the billed amount." });
   }
 
   appeal.outcome = outcome;
@@ -188,8 +188,8 @@ const recordOutcome = asyncHandler(async (req, res) => {
 
   if (claim.uploadedBy && outcome !== "PENDING") {
     const message = outcome === "LOST"
-      ? `Payer upheld the denial for claim ${claim.claimId}.`
-      : `Claim ${claim.claimId}: payer ${outcome === "WON" ? "overturned" : "partially overturned"} the denial — $${recoveredAmount.toLocaleString()} recovered.`;
+      ? `Insurer upheld the rejection of claim ${claim.claimId}.`
+      : `Claim ${claim.claimId}: insurer ${outcome === "WON" ? "settled" : "partially settled"} the claim — ₹${recoveredAmount.toLocaleString("en-IN")} recovered.`;
     await Notification.create({
       userId: claim.uploadedBy,
       message,
@@ -212,7 +212,7 @@ const approveAppeal = asyncHandler(async (req, res) => {
   const existing = await Appeal.findById(req.params.id);
   if (!existing) return res.status(404).json({ success: false, error: "Appeal not found." });
   if (existing.outcome) {
-    return res.status(422).json({ success: false, error: "This appeal was already submitted to the payer. Regenerate it to start a new review." });
+    return res.status(422).json({ success: false, error: "This appeal was already submitted to the insurer. Regenerate it to start a new review." });
   }
   // Separation of duties: whoever generated the draft can't sign it off.
   if (status === "APPROVED" && existing.generatedBy && String(existing.generatedBy) === String(req.user?.id)) {

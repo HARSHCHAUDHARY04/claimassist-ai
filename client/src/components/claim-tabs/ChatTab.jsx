@@ -125,7 +125,7 @@ export default function ChatTab({ claimId }) {
           className="input"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="e.g. Does the policy cover MRI without prior PT?"
+          placeholder="e.g. Does the policy cover surgery without prior physiotherapy?"
           maxLength={1000}
           aria-label="Question about this claim"
         />

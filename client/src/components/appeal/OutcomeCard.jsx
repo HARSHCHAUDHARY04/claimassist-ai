@@ -3,10 +3,10 @@ import { Send, Trophy, CircleSlash, Scale, Loader2, Landmark } from "lucide-reac
 import StatusBadge from "../StatusBadge";
 import api, { errorMessage } from "../../services/api";
 import { useToast } from "../../context/ToastContext";
+import { formatINR, formatDate } from "../../utils/format";
 
-const money = (n) => `$${Number(n || 0).toLocaleString()}`;
 
-// Tracks the appeal after internal approval: submitted to the payer, then
+// Tracks the appeal after internal approval: submitted to the insurer, then
 // won / partially won / lost. Feeds the win-rate analytics.
 export default function OutcomeCard({ appeal, claim, onUpdated }) {
   const toast = useToast();
@@ -21,7 +21,7 @@ export default function OutcomeCard({ appeal, claim, onUpdated }) {
       const res = await api.post(`/appeals/${appeal._id}/outcome`, { outcome, recoveredAmount, notes });
       onUpdated(res.data.data);
       setMode(null);
-      toast.success(outcome === "PENDING" ? "Marked as submitted to the payer." : "Payer outcome recorded.");
+      toast.success(outcome === "PENDING" ? "Marked as submitted to the insurer." : "Insurer outcome recorded.");
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
@@ -56,13 +56,13 @@ export default function OutcomeCard({ appeal, claim, onUpdated }) {
         <div className="space-y-3">
           {appeal.submittedAt && (
             <p className="text-sm text-ink-500 dark:text-slate-400">
-              Submitted {new Date(appeal.submittedAt).toLocaleDateString()}. What did the payer decide?
+              Submitted {formatDate(appeal.submittedAt)}. What did the insurer decide?
             </p>
           )}
           <textarea
             className="input text-sm"
             rows={2}
-            placeholder="Notes (optional), e.g. reference number or payer's reasoning"
+            placeholder="Notes (optional), e.g. grievance reference number or insurer's reasoning"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             maxLength={2000}
@@ -73,7 +73,7 @@ export default function OutcomeCard({ appeal, claim, onUpdated }) {
               className="flex flex-wrap items-end gap-2"
             >
               <div>
-                <label className="label" htmlFor="recoveredAmount">Amount recovered (billed {money(claim.amount)})</label>
+                <label className="label" htmlFor="recoveredAmount">Amount recovered (billed {formatINR(claim.amount)})</label>
                 <input
                   id="recoveredAmount"
                   type="number"
@@ -92,7 +92,7 @@ export default function OutcomeCard({ appeal, claim, onUpdated }) {
           ) : (
             <div className="flex flex-wrap gap-2">
               <button onClick={() => record("WON")} disabled={busy} className="btn-primary bg-green-600 hover:bg-green-700">
-                <Trophy size={15} /> Won ({money(claim.amount)})
+                <Trophy size={15} /> Won ({formatINR(claim.amount)})
               </button>
               <button onClick={() => setMode("PARTIAL")} disabled={busy} className="btn-secondary">
                 <Scale size={15} /> Partially won
@@ -111,10 +111,10 @@ export default function OutcomeCard({ appeal, claim, onUpdated }) {
           <div className="flex items-center gap-3">
             <StatusBadge status={appeal.outcome} />
             <span className="text-sm text-ink-900 dark:text-slate-100 font-medium">
-              {appeal.outcome === "LOST" ? "No recovery" : `${money(appeal.recoveredAmount)} recovered`}
+              {appeal.outcome === "LOST" ? "No recovery" : `${formatINR(appeal.recoveredAmount)} recovered`}
             </span>
             {appeal.outcomeRecordedAt && (
-              <span className="text-xs text-ink-400 dark:text-slate-500 ml-auto">{new Date(appeal.outcomeRecordedAt).toLocaleDateString()}</span>
+              <span className="text-xs text-ink-400 dark:text-slate-500 ml-auto">{formatDate(appeal.outcomeRecordedAt)}</span>
             )}
           </div>
           {appeal.outcomeNotes && <p className="text-sm text-ink-500 dark:text-slate-400">{appeal.outcomeNotes}</p>}

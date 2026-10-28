@@ -6,6 +6,7 @@ import Pagination from "../components/Pagination";
 import { SkeletonTable } from "../components/Skeletons";
 import api, { errorMessage } from "../services/api";
 import { useToast } from "../context/ToastContext";
+import { formatDateTime } from "../utils/format";
 
 const ACTION_COLORS = {
   CLAIM_CREATED: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800",
@@ -171,7 +172,7 @@ export default function AuditLogs() {
                         <td className="px-4 py-3 whitespace-nowrap text-xs text-ink-500 dark:text-slate-400 font-mono">
                           <div className="flex items-center gap-1.5">
                             <Clock size={12} className="text-ink-400" />
-                            {new Date(log.createdAt).toLocaleString()}
+                            {formatDateTime(log.createdAt)}
                           </div>
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap text-xs font-medium text-ink-900 dark:text-slate-200">

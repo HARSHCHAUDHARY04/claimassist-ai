@@ -8,6 +8,7 @@ import Pagination from "../components/Pagination";
 import { SkeletonTable } from "../components/Skeletons";
 import api, { errorMessage } from "../services/api";
 import { useToast } from "../context/ToastContext";
+import { formatINR, formatDate } from "../utils/format";
 
 const STATUS_OPTIONS = ["DRAFT", "UNDER_REVIEW", "APPROVED", "REJECTED"];
 
@@ -72,7 +73,7 @@ export default function Appeals() {
               <th className="px-4 py-3 font-medium">Claim ID</th>
               <th className="px-4 py-3 font-medium">Status</th>
               <th className="px-4 py-3 font-medium">Compliance Score</th>
-              <th className="px-4 py-3 font-medium">Payer Outcome</th>
+              <th className="px-4 py-3 font-medium">Insurer Outcome</th>
               <th className="px-4 py-3 font-medium">Generated</th>
               <th className="px-4 py-3 font-medium text-right">Actions</th>
             </tr>
@@ -117,12 +118,12 @@ export default function Appeals() {
                     <span className="inline-flex items-center gap-2">
                       <StatusBadge status={a.outcome === "PENDING" ? "APPEAL_SUBMITTED" : a.outcome} />
                       {a.outcome !== "PENDING" && a.outcome !== "LOST" && (
-                        <span className="text-xs text-ink-700 dark:text-slate-300 tabular-nums">${(a.recoveredAmount || 0).toLocaleString()}</span>
+                        <span className="text-xs text-ink-700 dark:text-slate-300 tabular-nums">{formatINR(a.recoveredAmount)}</span>
                       )}
                     </span>
                   ) : <span className="text-ink-400 dark:text-slate-500">—</span>}
                 </td>
-                <td className="px-4 py-3 text-ink-500 dark:text-slate-400">{new Date(a.generatedAt || a.createdAt).toLocaleDateString()}</td>
+                <td className="px-4 py-3 text-ink-500 dark:text-slate-400">{formatDate(a.generatedAt || a.createdAt)}</td>
                 <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
                   <motion.button
                     whileHover={{ scale: 1.1 }}

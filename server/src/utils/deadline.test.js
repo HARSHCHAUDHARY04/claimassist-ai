@@ -2,10 +2,11 @@ import { describe, it, expect } from "vitest";
 const { parseLooseDate, computeAppealDeadline, deadlineStatus } = require("./deadline");
 
 describe("parseLooseDate", () => {
-  it("parses ISO and US formats as UTC dates", () => {
+  it("parses ISO and Indian day-first formats as UTC dates", () => {
     expect(parseLooseDate("2026-08-08").toISOString()).toBe("2026-08-08T00:00:00.000Z");
-    expect(parseLooseDate("8/8/2026").toISOString()).toBe("2026-08-08T00:00:00.000Z");
-    expect(parseLooseDate("08/08/26").toISOString()).toBe("2026-08-08T00:00:00.000Z");
+    expect(parseLooseDate("25/8/2026").toISOString()).toBe("2026-08-25T00:00:00.000Z");
+    expect(parseLooseDate("05-08-26").toISOString()).toBe("2026-08-05T00:00:00.000Z");
+    expect(parseLooseDate("08/25/2026")).toBeNull(); // US month-first is not accepted
   });
 
   it("rejects impossible or unparseable dates", () => {
@@ -21,9 +22,9 @@ describe("computeAppealDeadline", () => {
     expect(d.toISOString().slice(0, 10)).toBe("2026-10-07");
   });
 
-  it("falls back to the earlier date of service, defaulting to 180 days", () => {
+  it("falls back to the earlier date of admission, defaulting to the one-year Ombudsman window", () => {
     const d = computeAppealDeadline({ dateOfService: "2026-07-29" });
-    expect(d.toISOString().slice(0, 10)).toBe("2027-01-25");
+    expect(d.toISOString().slice(0, 10)).toBe("2027-07-29");
   });
 
   it("returns null with no usable date", () => {
