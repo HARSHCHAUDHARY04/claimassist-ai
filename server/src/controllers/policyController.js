@@ -3,6 +3,7 @@ const { randomUUID } = require("crypto");
 const Policy = require("../models/Policy");
 const asyncHandler = require("../utils/asyncHandler");
 const ai = require("../services/aiServiceClient");
+const { UPLOAD_DIR } = require("../middleware/upload");
 
 const uploadPolicy = asyncHandler(async (req, res) => {
   const { payer, policyName, policyType, version } = req.body;
@@ -31,10 +32,7 @@ const indexPolicyById = asyncHandler(async (req, res) => {
   const policy = await Policy.findOne({ policyId: req.params.id });
   if (!policy) return res.status(404).json({ success: false, error: "Policy not found." });
 
-  const filePath = path.join(
-    process.env.UPLOAD_DIR || path.join(__dirname, "..", "..", "storage", "uploads"),
-    policy.sourceFile
-  );
+  const filePath = path.join(UPLOAD_DIR, policy.sourceFile);
 
   const result = await ai.indexPolicy({
     policyId: policy.policyId,

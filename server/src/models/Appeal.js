@@ -33,7 +33,7 @@ const AppealSchema = new mongoose.Schema(
     contentUpdatedAt: { type: Date, default: Date.now },
     contentUpdatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     // Payer outcome, recorded after the approved appeal is sent.
-    // PENDING = submitted, awaiting the payer's decision.
+    // PENDING = submitted, awaiting the insurer's decision.
     submittedAt: { type: Date, default: null },
     outcome: { type: String, enum: [null, "PENDING", "WON", "PARTIAL", "LOST"], default: null },
     recoveredAmount: { type: Number, default: null, min: 0 },

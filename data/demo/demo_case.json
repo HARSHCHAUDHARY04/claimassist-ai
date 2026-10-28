@@ -1,35 +1,35 @@
 {
   "patient": {
     "patientId": "PT-10045",
-    "name": "John Doe",
+    "name": "Rajesh Kumar",
     "isSynthetic": true
   },
   "claim": {
     "claimId": "CLM-2026-001",
     "patientId": "PT-10045",
-    "patientName": "John Doe",
-    "payer": "ABC Health Insurance",
-    "procedure": "MRI Lumbar Spine",
-    "procedureCode": "CPT 72148",
-    "diagnosisCode": "M54.16",
-    "denialCode": "CO-50",
-    "denialReason": "Medical Necessity",
-    "amount": 2400,
+    "patientName": "Rajesh Kumar",
+    "payer": "Bharat Suraksha Health Insurance Ltd.",
+    "procedure": "Lumbar Microdiscectomy (L4-L5)",
+    "procedureCode": "PKG SPN-0412",
+    "diagnosisCode": "M51.16",
+    "denialCode": "MED-NEC",
+    "denialReason": "Surgery not medically necessary",
+    "amount": 245000,
     "dateOfService": "2026-07-29",
     "denialDate": "2026-08-08",
-    "provider": "Dr. Sarah Mitchell, MD - Orthopedic Spine Center",
-    "eobExplanation": "The submitted documentation does not sufficiently establish medical necessity for the requested lumbar spine MRI under the member's plan policy.",
+    "provider": "Sanjeevani Multispeciality Hospital, Pune (Dr. Anjali Deshpande, MS Ortho)",
+    "eobExplanation": "The submitted records do not establish that surgery was medically necessary; an adequate trial of conservative management is not evident.",
     "status": "UPLOADED"
   },
   "policy": {
-    "policyName": "ABC Health - MRI Medical Necessity Policy",
-    "payer": "ABC Health Insurance",
+    "policyName": "Bharat Suraksha - Lumbar Disc Surgery Guideline",
+    "payer": "Bharat Suraksha Health Insurance Ltd.",
     "policyType": "Medical Necessity",
     "version": "2026.1",
-    "sourceFile": "abc_mri_policy.txt"
+    "sourceFile": "bharat_suraksha_spine_surgery_policy.txt"
   },
   "clinicalDocument": {
-    "title": "Patient Clinical Notes - John Doe",
-    "sourceFile": "patient_clinical_notes.txt"
+    "title": "Patient Clinical Notes - Rajesh Kumar",
+    "sourceFile": "rajesh_kumar_clinical_notes.txt"
   }
 }

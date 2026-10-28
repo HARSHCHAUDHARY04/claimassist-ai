@@ -142,7 +142,7 @@ def answer_question(
         prompt = (
             f"CLAIM: {_claim_header(claim or {})}\n\n"
             f"SOURCES:\n{context}\n\n"
-            + (f"CONVERSATION SO FAR:\n" + "\n".join(turns) + "\n\n" if turns else "")
+            + ("CONVERSATION SO FAR:\n" + "\n".join(turns) + "\n\n" if turns else "")
             + f"QUESTION: {question}"
         )
         raw = provider.complete(SYSTEM_PROMPT, prompt, max_tokens=700)

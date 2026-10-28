@@ -5,6 +5,7 @@ import DashboardLayout from "../layouts/DashboardLayout";
 import { SkeletonTable } from "../components/Skeletons";
 import api, { errorMessage } from "../services/api";
 import { useToast } from "../context/ToastContext";
+import { formatDate } from "../utils/format";
 
 export default function ClinicalDocuments() {
   const [docs, setDocs] = useState(null);
@@ -102,7 +103,7 @@ export default function ClinicalDocuments() {
                 <td className="px-4 py-3 font-medium text-ink-900">{d.title}</td>
                 <td className="px-4 py-3 text-ink-700 mono">{d.claimId || "—"}</td>
                 <td className="px-4 py-3 text-ink-700 mono">{d.patientId || "—"}</td>
-                <td className="px-4 py-3 text-ink-500">{new Date(d.createdAt).toLocaleDateString()}</td>
+                <td className="px-4 py-3 text-ink-500">{formatDate(d.createdAt)}</td>
               </tr>
             ))}
           </tbody>

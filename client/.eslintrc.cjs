@@ -17,6 +17,10 @@ module.exports = {
     "react/no-unescaped-entities": "off",
     // The automatic JSX runtime makes `import React` unnecessary but harmless.
     "no-unused-vars": ["error", { varsIgnorePattern: "^React$", argsIgnorePattern: "^_" }],
-    "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
+    // Context modules export their provider plus its hook; that's the standard pattern.
+    "react-refresh/only-export-components": [
+      "warn",
+      { allowConstantExport: true, allowExportNames: ["useAuth", "useToast"] },
+    ],
   },
 };

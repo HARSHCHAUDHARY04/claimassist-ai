@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
 import React from "react";
 import { render, screen } from "@testing-library/react";
-import DeadlineBadge, { deadlineLabel } from "./DeadlineBadge";
+import DeadlineBadge from "./DeadlineBadge";
+import { deadlineLabel } from "../utils/deadline";
 
 describe("DeadlineBadge", () => {
   it("labels each level", () => {

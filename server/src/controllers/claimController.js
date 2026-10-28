@@ -58,7 +58,7 @@ function pick(source, fields) {
 const createClaim = asyncHandler(async (req, res) => {
   const payload = pick(req.body, CLAIM_CREATE_FIELDS);
   if (!payload.claimId || !payload.payer || !payload.procedure) {
-    return res.status(422).json({ success: false, error: "claimId, payer, and procedure are required." });
+    return res.status(422).json({ success: false, error: "claimId, insurer (payer), and procedure are required." });
   }
   const existing = await Claim.findOne({ claimId: payload.claimId });
   if (existing) {
@@ -127,7 +127,7 @@ const BATCH_EXTENSIONS = new Set([".csv", ".json"]);
 const REQUIRED_BATCH_FIELDS = ["claimId", "payer", "procedure"];
 
 // Creates one claim per CSV row / JSON object, then returns the created
-// claims ranked by priority (expected recoverable dollars) so the team knows
+// claims ranked by priority (expected recoverable rupees) so the team knows
 // where to start. Rows that can't be created are reported, not fatal.
 const batchUploadClaims = asyncHandler(async (req, res) => {
   if (!req.file) return res.status(422).json({ success: false, error: "No file uploaded." });
@@ -270,7 +270,7 @@ const deleteClaim = asyncHandler(async (req, res) => {
 });
 
 // Demo bundles are data/demo/demo_case*.json. demo_case.json (the strong
-// CO-50 lumbar MRI case) sorts first and is the one the UI opens.
+// MED-NEC lumbar surgery case) sorts first and is the one the UI opens.
 function listDemoBundles() {
   if (!fs.existsSync(DEMO_DIR)) return [];
   return fs.readdirSync(DEMO_DIR)

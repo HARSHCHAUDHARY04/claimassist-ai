@@ -3,7 +3,7 @@ import StatusBadge from "../StatusBadge";
 import { EmptyPanel } from "./Shared";
 
 export default function AppealTab({ appeal, navigate, claimId }) {
-  if (!appeal) return <EmptyPanel text='Click "Generate Appeal" above to draft an appeal letter.' />;
+  if (!appeal) return <EmptyPanel text='Click "Generate Appeal" above to draft a grievance letter.' />;
   return (
     <div className="card p-6">
       <div className="flex items-center justify-between mb-4">

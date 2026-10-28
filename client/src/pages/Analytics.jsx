@@ -7,7 +7,7 @@ import { SkeletonStatCard, SkeletonCard } from "../components/Skeletons";
 import { ChartCard, DenialCodeDistributionChart, RecoveryByMonthChart, AppealsOverTimeChart, ClaimsByStatusChart, WinRateChart } from "../components/charts/ChartComponents";
 import api, { errorMessage } from "../services/api";
 import { useToast } from "../context/ToastContext";
-import { DollarSign, TrendingUp, FileCheck2, CheckCircle2, Download, Loader2, Trophy, BadgeDollarSign, Hourglass, Target } from "lucide-react";
+import { IndianRupee, TrendingUp, FileCheck2, CheckCircle2, Download, Loader2, Trophy, BadgeIndianRupee, Hourglass, Target } from "lucide-react";
 
 export default function Analytics() {
   const [stats, setStats] = useState(null);
@@ -73,8 +73,8 @@ export default function Analytics() {
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <StatCard label="Total Denied Amount Tracked" value={stats.totalDeniedAmount} prefix="$" icon={DollarSign} accent="red" onClick={() => navigate("/claims")} />
-        <StatCard label="Potentially Recoverable" value={stats.potentialRecovery} prefix="$" icon={TrendingUp} accent="green" onClick={() => navigate("/claims?appealability=Strong")} />
+        <StatCard label="Total Denied Amount Tracked" value={stats.totalDeniedAmount} prefix="₹" icon={IndianRupee} accent="red" onClick={() => navigate("/claims")} />
+        <StatCard label="Potentially Recoverable" value={stats.potentialRecovery} prefix="₹" icon={TrendingUp} accent="green" onClick={() => navigate("/claims?appealability=Strong")} />
         <StatCard label="Appeals Generated" value={stats.appealsGenerated} icon={FileCheck2} accent="violet" onClick={() => navigate("/appeals")} />
         <StatCard label="Appeals Approved" value={stats.appealsApproved} icon={CheckCircle2} accent="green" onClick={() => navigate("/appeals?status=APPROVED")} />
       </div>
@@ -84,7 +84,7 @@ export default function Analytics() {
       <div className="grid lg:grid-cols-2 gap-5">
         {[
           {
-            title: "Denials by Code",
+            title: "Rejections by Code",
             sub: `${totalDenied} total claims tracked — click a slice to view`,
             node: stats.denialCodeDistribution.length ? (
               <DenialCodeDistributionChart data={stats.denialCodeDistribution} onSliceClick={(code) => navigate(`/claims?q=${encodeURIComponent(code)}`)} />
@@ -114,7 +114,7 @@ function OutcomeSection({ outcomes, onViewAppeals }) {
     <section className="mb-6" aria-labelledby="outcomes-heading">
       <div className="flex items-baseline justify-between mb-3">
         <h2 id="outcomes-heading" className="text-sm font-semibold text-ink-900 dark:text-white">Appeal Outcomes</h2>
-        <p className="text-xs text-ink-400 dark:text-slate-400">Recorded from payer decisions on submitted appeals</p>
+        <p className="text-xs text-ink-400 dark:text-slate-400">Recorded from insurer decisions on submitted grievances</p>
       </div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
         <StatCard
@@ -125,7 +125,7 @@ function OutcomeSection({ outcomes, onViewAppeals }) {
           accent="green"
           animateValue={false}
         />
-        <StatCard label="Recovered" value={outcomes.totalRecovered} prefix="$" icon={BadgeDollarSign} accent="green" />
+        <StatCard label="Recovered" value={outcomes.totalRecovered} prefix="₹" icon={BadgeIndianRupee} accent="green" />
         <StatCard
           label="Recovery Rate"
           value={outcomes.recoveryRate != null ? `${outcomes.recoveryRate}%` : "—"}
@@ -134,11 +134,11 @@ function OutcomeSection({ outcomes, onViewAppeals }) {
           accent="brand"
           animateValue={false}
         />
-        <StatCard label="Awaiting Payer" value={outcomes.pending} icon={Hourglass} accent="amber" onClick={onViewAppeals} />
+        <StatCard label="Awaiting Insurer" value={outcomes.pending} icon={Hourglass} accent="amber" onClick={onViewAppeals} />
       </div>
       {hasDecided ? (
         <div className="grid lg:grid-cols-2 gap-5">
-          <ChartCard title="Win Rate by Denial Code" sub="Hover a bar for sample size">
+          <ChartCard title="Win Rate by Rejection Code" sub="Hover a bar for sample size">
             <WinRateChart data={outcomes.byDenialCode} />
           </ChartCard>
           <ChartCard title="Win Rate by Appealability" sub="Does the pre-submission score predict outcomes?">

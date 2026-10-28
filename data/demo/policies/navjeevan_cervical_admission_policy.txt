@@ -1,0 +1,42 @@
+NAVJEEVAN HEALTH INSURANCE CO. LTD. (FICTIONAL)
+CLAIMS ADMISSIBILITY GUIDELINE — HOSPITALISATION FOR CERVICAL RADICULOPATHY
+Policy Version: 2026.2
+Effective Date: 2026-02-01
+Insurer: Navjeevan Health Insurance Co. Ltd.
+Guideline ID: NHI-CSPINE-ADM-2026
+
+--- PAGE 1 ---
+SECTION 1 — PURPOSE
+This guideline describes when Navjeevan Health Insurance considers in-patient
+hospitalisation for neck pain or cervical radiculopathy medically necessary,
+as opposed to treatment that can be given on an outpatient (OPD) basis.
+
+SECTION 2 — DEFINITIONS
+Conservative care means non-surgical treatment such as physiotherapy,
+a structured home exercise programme, or pharmacologic therapy.
+
+--- PAGE 3 ---
+SECTION 3 — ADMISSIBILITY CRITERIA
+
+3.1 Duration of Symptoms
+Neck pain or radicular symptoms must have persisted for at least six (6)
+weeks before admission, unless red-flag signs such as
+myelopathy, progressive weakness, or suspected infection are documented.
+
+3.2 Conservative Care
+The insured person must have completed physiotherapy of at least four (4)
+weeks or a supervised home exercise programme, together with a trial of
+pharmacologic therapy such as NSAIDs, unless contraindicated.
+
+3.3 Response to Treatment
+The records must show that conservative treatment failed to produce
+meaningful improvement in pain or function.
+
+--- PAGE 4 ---
+3.4 Treating Doctor's Documentation
+The treating physician must document the clinical rationale for admission
+and how in-patient treatment will change the management plan.
+
+SECTION 4 — GUIDELINE REVIEW
+This is a synthetic demonstration guideline created for educational software
+testing. Navjeevan Health Insurance Co. Ltd. is a fictional insurer.

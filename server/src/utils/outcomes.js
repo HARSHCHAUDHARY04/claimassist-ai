@@ -1,4 +1,4 @@
-// Aggregates recorded payer outcomes into win-rate stats for the Analytics page.
+// Aggregates recorded insurer outcomes into win-rate stats for the Analytics page.
 // A "win" is a full (WON) or partial (PARTIAL) recovery.
 
 const DECIDED = new Set(["WON", "PARTIAL", "LOST"]);

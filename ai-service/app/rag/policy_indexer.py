@@ -75,7 +75,7 @@ def chunk_policy_text(text: str, max_chunk_chars: int = 900) -> List[Dict[str, A
     buffer_section = current_section
 
     def flush():
-        nonlocal buffer, buffer_start_page, buffer_section
+        nonlocal buffer
         content = "\n".join(buffer).strip()
         if content:
             chunks.append({

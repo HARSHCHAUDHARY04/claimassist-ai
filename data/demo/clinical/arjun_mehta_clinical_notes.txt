@@ -1,0 +1,30 @@
+--- PAGE 1 ---
+PATIENT CLINICAL NOTE (SYNTHETIC DEMO DATA)
+Patient: Arjun Mehta (Synthetic)
+Patient ID: PT-10047
+Hospital: Shree Krishna Spine & Ortho Hospital, Ahmedabad
+Treating Doctor: Dr. Kavita Iyer, MS (Ortho), DNB
+Date of Note: 2026-08-18
+
+CHIEF COMPLAINT
+Low back pain radiating to the right leg.
+
+HISTORY OF PRESENT ILLNESS
+Patient has had severe low back pain for 6 weeks with sciatica down the
+right leg. Pain is rated 8/10 and limits walking to 10 minutes.
+
+TREATMENT HISTORY
+The patient completed four weeks of physiotherapy (8 sessions) at
+Navrangpura Rehab Centre from 2026-07-14. Physiotherapist discharge note: no
+significant improvement in pain or straight-leg-raise findings.
+
+--- PAGE 2 ---
+ASSESSMENT
+Lumbar radiculopathy, right L5, not responding to conservative care.
+
+PLAN
+Physician recommends lumbar microdiscectomy to decompress the right L5 nerve
+root. The patient was admitted on 2026-08-20 before the cashless
+pre-authorisation request was approved by the TPA.
+
+Signed: Dr. Kavita Iyer, MS (Ortho) (2026-08-18)

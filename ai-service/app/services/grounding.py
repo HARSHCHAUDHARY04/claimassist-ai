@@ -37,8 +37,8 @@ def _numbers_in(text: str) -> set:
 def is_grounded(value: Any, source_text: str) -> bool:
     """True if `value` can be found in `source_text`.
 
-    Numbers must equal a number printed in the text ("$2,400.00" grounds
-    2400). Strings must appear verbatim after normalization, or — for
+    Numbers must equal a number printed in the text ("₹1,24,000.00" grounds
+    124000). Strings must appear verbatim after normalization, or — for
     multi-word values — have at least 80% of their words present, which
     tolerates the LLM dropping a parenthetical or trailing punctuation.
     """

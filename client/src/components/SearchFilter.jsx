@@ -23,7 +23,7 @@ export default function SearchFilter({
           type="text"
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Search by ID, patient, payer, procedure..."
+          placeholder="Search by ID, patient, insurer, procedure..."
           className="input pl-9 text-xs"
         />
       </div>

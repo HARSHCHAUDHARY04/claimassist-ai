@@ -16,8 +16,8 @@ export default function DenialAnalysisTab({ analysis }) {
     <div className="grid lg:grid-cols-2 gap-5 items-start">
       <div className="card p-6">
         <div className="grid grid-cols-2 gap-6 mb-5">
-          <Field label="Denial Code" value={<span className="mono">{d.code}</span>} />
-          <Field label="Denial Category" value={d.category} />
+          <Field label="Rejection Code" value={<span className="mono">{d.code}</span>} />
+          <Field label="Rejection Category" value={d.category} />
           {resolution && (
             <Field
               label="Typical Resolution"
@@ -27,7 +27,7 @@ export default function DenialAnalysisTab({ analysis }) {
           {d.appealPrior != null && (
             <Field
               label="Typical Overturn Likelihood"
-              value={<span title="Illustrative prior for this denial type, used for triage before analysis">{Math.round(d.appealPrior * 100)}%</span>}
+              value={<span title="Illustrative prior for this rejection type, used for triage before analysis">{Math.round(d.appealPrior * 100)}%</span>}
             />
           )}
         </div>

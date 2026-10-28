@@ -1,7 +1,7 @@
 """
 Hand-labelled evaluation set for the ClaimAssist AI pipeline.
 
-Everything here is synthetic. Each case pairs an input (clinical note, EOB,
+Everything here is synthetic. Each case pairs an input (clinical note, rejection letter,
 or policy + query) with the answer a careful human reviewer would give, so
 evaluate.py can measure how often the pipeline agrees.
 
@@ -35,7 +35,7 @@ def demo_file(*parts: str) -> str:
 CLINICAL_CASES = [
     {
         "id": "demo-001-strong-lumbar",
-        "text": lambda: demo_file("clinical", "patient_clinical_notes.txt"),
+        "text": lambda: demo_file("clinical", "rajesh_kumar_clinical_notes.txt"),
         "gold": {
             "duration_weeks": 8,
             "conservative_treatment": {"physical therapy", "NSAID medication", "home exercise program"},
@@ -46,7 +46,7 @@ CLINICAL_CASES = [
     },
     {
         "id": "demo-002-weak-cervical",
-        "text": lambda: demo_file("clinical", "elena_brooks_clinical_notes.txt"),
+        "text": lambda: demo_file("clinical", "sunita_sharma_clinical_notes.txt"),
         "gold": {
             "duration_weeks": 3,
             "conservative_treatment": {"NSAID medication"},
@@ -57,8 +57,8 @@ CLINICAL_CASES = [
         },
     },
     {
-        "id": "demo-003-prior-auth-lumbar",
-        "text": lambda: demo_file("clinical", "robert_chen_clinical_notes.txt"),
+        "id": "demo-003-preauth-lumbar",
+        "text": lambda: demo_file("clinical", "arjun_mehta_clinical_notes.txt"),
         "gold": {
             "duration_weeks": 6,
             "conservative_treatment": {"physical therapy"},
@@ -176,60 +176,61 @@ CLINICAL_CASES = [
 
 
 # ---------------------------------------------------------------------------
-# 2. Claim / EOB parsing
+# 2. Claim rejection-letter parsing
 # ---------------------------------------------------------------------------
 
 CLAIM_FIELDS = ["claimId", "patientId", "payer", "procedure", "procedureCode", "denialCode", "amount", "dateOfService"]
 
 CLAIM_CASES = [
     {
-        "id": "demo-eob",
+        "id": "demo-rejection-letter",
         "text": lambda: demo_file("claims", "denied_claim.txt"),
         "gold": {
-            "claimId": "CLM-2026-001", "patientId": "PT-10045", "payer": "ABC Health Insurance",
-            "procedure": "MRI Lumbar Spine", "procedureCode": "CPT 72148", "denialCode": "CO-50",
-            "amount": 2400.0, "dateOfService": "2026-07-29",
+            "claimId": "CLM-2026-001", "patientId": "PT-10045", "payer": "Bharat Suraksha Health Insurance Ltd.",
+            "procedure": "Lumbar Microdiscectomy (L4-L5)", "procedureCode": "PKG SPN-0412", "denialCode": "MED-NEC",
+            "amount": 245000.0, "dateOfService": "2026-07-29",
         },
     },
     {
-        "id": "us-date-format",
+        # Day-first dates and lakh-style digit grouping, normalised by the parser.
+        "id": "indian-date-and-amount-format",
         "text": lambda: (
-            "Payer: Northstar Health Plan\nClaim ID: CLM-2026-002\nPatient ID: PT-10046\n"
-            "Procedure: MRI Cervical Spine\nProcedure Code: CPT 72141\nDenial Code: CO-50\n"
-            "Billed Amount: $1,850.00\nDate of Service: 8/5/2026\n"
+            "Insurer: Navjeevan Health Insurance Co. Ltd.\nClaim No: CLM-2026-002\nPatient ID: PT-10046\n"
+            "Procedure: In-patient management - Cervical Radiculopathy\nPackage Code: PKG MED-0217\n"
+            "Rejection Code: MED-NEC\nClaimed Amount: Rs. 68,500.00\nDate of Admission: 5/8/2026\n"
         ),
         "gold": {
-            "claimId": "CLM-2026-002", "patientId": "PT-10046", "payer": "Northstar Health Plan",
-            "procedure": "MRI Cervical Spine", "procedureCode": "CPT 72141", "denialCode": "CO-50",
-            "amount": 1850.0, "dateOfService": "8/5/2026",
+            "claimId": "CLM-2026-002", "patientId": "PT-10046", "payer": "Navjeevan Health Insurance Co. Ltd.",
+            "procedure": "In-patient management - Cervical Radiculopathy", "procedureCode": "PKG MED-0217",
+            "denialCode": "MED-NEC", "amount": 68500.0, "dateOfService": "2026-08-05",
         },
     },
     {
         "id": "lowercase-labels",
         "text": lambda: (
-            "claim id: CLM-2026-003\npatient id: PT-10047\npayer: Summit Care Insurance\n"
-            "procedure: MRI Lumbar Spine\nprocedure code: CPT 72148\ndenial code: CO-197\n"
-            "amount: 2650\ndate of service: 2026-08-20\n"
+            "claim no: CLM-2026-003\npatient id: PT-10047\ninsurer: Sahyog General Insurance Ltd.\n"
+            "procedure: Lumbar Microdiscectomy (L5-S1)\npackage code: PKG SPN-0413\nrejection code: CASHLESS-DENIED\n"
+            "amount: 285000\ndate of admission: 2026-08-20\n"
         ),
         "gold": {
-            "claimId": "CLM-2026-003", "patientId": "PT-10047", "payer": "Summit Care Insurance",
-            "procedure": "MRI Lumbar Spine", "procedureCode": "CPT 72148", "denialCode": "CO-197",
-            "amount": 2650.0, "dateOfService": "2026-08-20",
+            "claimId": "CLM-2026-003", "patientId": "PT-10047", "payer": "Sahyog General Insurance Ltd.",
+            "procedure": "Lumbar Microdiscectomy (L5-S1)", "procedureCode": "PKG SPN-0413", "denialCode": "CASHLESS-DENIED",
+            "amount": 285000.0, "dateOfService": "2026-08-20",
         },
     },
     {
-        # Hard: an unlabeled denial letter in prose. Regex needs "Label: value"
+        # Hard: an unlabeled rejection letter in prose. Regex needs "Label: value"
         # lines, so most fields are expected to be missed without an LLM.
         "id": "hard-prose-letter",
         "text": lambda: (
-            "Dear Provider, we reviewed claim CLM-2026-009 for patient PT-10099 and the knee MRI "
-            "billed at $1,975.00 on 2026-05-14. Summit Care Insurance has denied it under CO-16 "
-            "because the referring provider was missing."
+            "Dear Sir/Madam, we reviewed claim CLM-2026-009 for patient PT-10099 and the knee arthroscopy "
+            "billed at ₹1,97,500 on 2026-05-14. Sahyog General Insurance Ltd. has rejected it under "
+            "DOCS-INCOMPLETE because the final bill was not submitted."
         ),
         "gold": {
-            "claimId": "CLM-2026-009", "patientId": "PT-10099", "payer": "Summit Care Insurance",
-            "procedure": "knee MRI", "procedureCode": None, "denialCode": "CO-16",
-            "amount": 1975.0, "dateOfService": "2026-05-14",
+            "claimId": "CLM-2026-009", "patientId": "PT-10099", "payer": "Sahyog General Insurance Ltd.",
+            "procedure": "knee arthroscopy", "procedureCode": None, "denialCode": "DOCS-INCOMPLETE",
+            "amount": 197500.0, "dateOfService": "2026-05-14",
         },
     },
 ]
@@ -243,28 +244,31 @@ CLAIM_CASES = [
 # starts with any relevant prefix.
 
 POLICIES = {
-    "abc-lumbar": ("ABC Health - MRI Medical Necessity Policy", "ABC Health Insurance", "abc_mri_policy.txt"),
-    "northstar-cervical": ("Northstar Health - Cervical Spine MRI Policy", "Northstar Health Plan", "northstar_cervical_mri_policy.txt"),
-    "summit-lumbar": ("Summit Care - Lumbar Spine MRI UM Policy", "Summit Care Insurance", "summit_lumbar_mri_policy.txt"),
+    "bharat-lumbar": ("Bharat Suraksha - Lumbar Disc Surgery Guideline", "Bharat Suraksha Health Insurance Ltd.",
+                      "bharat_suraksha_spine_surgery_policy.txt"),
+    "navjeevan-cervical": ("Navjeevan Health - Cervical Radiculopathy Admission Guideline",
+                           "Navjeevan Health Insurance Co. Ltd.", "navjeevan_cervical_admission_policy.txt"),
+    "sahyog-lumbar": ("Sahyog General - Lumbar Spine Surgery Pre-Authorisation Guideline",
+                      "Sahyog General Insurance Ltd.", "sahyog_lumbar_surgery_preauth_policy.txt"),
 }
 
 RETRIEVAL_QUERIES = [
-    ("abc-lumbar", "How long must symptoms last before a lumbar MRI is covered?", ["Section 4.2"]),
-    ("abc-lumbar", "Which conservative treatments are accepted before imaging?", ["Section 4.3"]),
-    ("abc-lumbar", "What if physical therapy did not help the patient?", ["Section 4.4"]),
-    ("abc-lumbar", "What does the doctor need to write in the chart to justify the scan?", ["Section 4.5"]),
-    ("abc-lumbar", "Is imaging after an acute injury covered by this policy?", ["Section 5"]),
-    ("abc-lumbar", "What medical necessity requirements apply to MRI Lumbar Spine given a denial for Medical Necessity?",
-     ["Section 4"]),
-    ("northstar-cervical", "minimum duration of neck pain before cervical MRI", ["Section 3.1"]),
-    ("northstar-cervical", "do NSAIDs count as conservative care", ["Section 3.2", "Section 2"]),
-    ("northstar-cervical", "treatment did not improve pain or function", ["Section 3.3"]),
-    ("northstar-cervical", "ordering physician rationale for imaging", ["Section 3.4"]),
-    ("summit-lumbar", "Was authorization needed before the MRI was done?", ["Section 1"]),
-    ("summit-lumbar", "How many weeks of back pain are required?", ["Section 2.1"]),
-    ("summit-lumbar", "physical therapy requirement before advanced imaging", ["Section 2.2"]),
-    ("summit-lumbar", "What medical necessity requirements apply to MRI Lumbar Spine given a denial for Precertification/authorization absent?",
-     ["Section 1", "Section 2"]),
+    ("bharat-lumbar", "How long must symptoms last before lumbar disc surgery is covered?", ["Section 4.2"]),
+    ("bharat-lumbar", "Which conservative treatments are accepted before surgery?", ["Section 4.3"]),
+    ("bharat-lumbar", "What if physiotherapy did not help the patient?", ["Section 4.4"]),
+    ("bharat-lumbar", "What does the doctor need to write in the case papers to justify surgery?", ["Section 4.5"]),
+    ("bharat-lumbar", "Is spine surgery after an accident covered by this guideline?", ["Section 5"]),
+    ("bharat-lumbar", "What medical necessity requirements apply to Lumbar Microdiscectomy given a rejection for "
+                      "Surgery not medically necessary?", ["Section 4"]),
+    ("navjeevan-cervical", "minimum duration of neck pain before admission", ["Section 3.1"]),
+    ("navjeevan-cervical", "do NSAIDs count as conservative care", ["Section 3.2", "Section 2"]),
+    ("navjeevan-cervical", "treatment did not improve pain or function", ["Section 3.3"]),
+    ("navjeevan-cervical", "treating doctor rationale for admission", ["Section 3.4"]),
+    ("sahyog-lumbar", "Was pre-authorisation needed before the surgery?", ["Section 1"]),
+    ("sahyog-lumbar", "How many weeks of back pain are required?", ["Section 2.1"]),
+    ("sahyog-lumbar", "physiotherapy requirement before surgery", ["Section 2.2"]),
+    ("sahyog-lumbar", "What medical necessity requirements apply to Lumbar Microdiscectomy given a rejection for "
+                      "Cashless pre-authorisation not approved before admission?", ["Section 1", "Section 2"]),
 ]
 
 
@@ -272,13 +276,13 @@ RETRIEVAL_QUERIES = [
 # 4. Requirement matching (policy requirement x clinical evidence)
 # ---------------------------------------------------------------------------
 # Gold status per requirement label for each demo case, as a reviewer
-# would judge it from the note against that payer's policy.
+# would judge it from the note against that insurer's guideline.
 
 MATCH_CASES = [
     {
-        "id": "demo-001 vs ABC lumbar policy",
-        "policy": "abc-lumbar",
-        "notes": lambda: demo_file("clinical", "patient_clinical_notes.txt"),
+        "id": "demo-001 vs Bharat Suraksha lumbar guideline",
+        "policy": "bharat-lumbar",
+        "notes": lambda: demo_file("clinical", "rajesh_kumar_clinical_notes.txt"),
         "gold": {
             "symptom_duration": "MATCH",          # 8 weeks >= 6
             "conservative_treatment": "MATCH",
@@ -287,12 +291,12 @@ MATCH_CASES = [
         },
     },
     {
-        "id": "demo-002 vs Northstar cervical policy",
-        "policy": "northstar-cervical",
-        "notes": lambda: demo_file("clinical", "elena_brooks_clinical_notes.txt"),
+        "id": "demo-002 vs Navjeevan cervical guideline",
+        "policy": "navjeevan-cervical",
+        "notes": lambda: demo_file("clinical", "sunita_sharma_clinical_notes.txt"),
         "gold": {
             "symptom_duration": "PARTIAL",         # 3 weeks < 6
-            # Policy needs 4+ weeks of PT (or home exercise) AND a drug trial;
+            # Guideline needs 4+ weeks of physiotherapy (or home exercise) AND a drug trial;
             # only the NSAID trial is documented, so a reviewer says PARTIAL.
             "conservative_treatment": "PARTIAL",
             "treatment_failure": "PARTIAL",        # tried, outcome not documented
@@ -300,9 +304,9 @@ MATCH_CASES = [
         },
     },
     {
-        "id": "demo-003 vs Summit lumbar policy",
-        "policy": "summit-lumbar",
-        "notes": lambda: demo_file("clinical", "robert_chen_clinical_notes.txt"),
+        "id": "demo-003 vs Sahyog lumbar guideline",
+        "policy": "sahyog-lumbar",
+        "notes": lambda: demo_file("clinical", "arjun_mehta_clinical_notes.txt"),
         "gold": {
             "symptom_duration": "PARTIAL",         # 6 weeks < 8
             "conservative_treatment": "MATCH",

@@ -1,6 +1,6 @@
 # ClaimAssist AI - Evaluation Results
 
-Generated 2026-10-26 by `python -m evaluation.evaluate`. Dataset: `evaluation/dataset.py` (10 clinical notes, 4 EOBs, 14 retrieval queries over 3 policies, 3 end-to-end cases). All data is synthetic and hand-labelled; LLM fallback disabled (mock provider), so these numbers measure the deterministic pipeline. Hard cases are included on purpose.
+Generated 2026-10-27 by `python -m evaluation.evaluate`. Dataset: `evaluation/dataset.py` (10 clinical notes, 4 rejection letters, 14 retrieval queries over 3 policies, 3 end-to-end cases). All data is synthetic and hand-labelled; LLM fallback disabled (mock provider), so these numbers measure the deterministic pipeline. Hard cases are included on purpose.
 
 ## 1. Clinical evidence extraction
 
@@ -13,7 +13,7 @@ Generated 2026-10-26 by `python -m evaluation.evaluate`. Dataset: `evaluation/da
 | symptoms | 16 | 0 | 0 | 100% | 100% | 1.00 |
 | **all fields (micro)** | 46 | 0 | 4 | 100% | 92% | **0.96** |
 
-## 2. Claim / EOB parsing (regex, no LLM)
+## 2. Claim rejection-letter parsing (regex, no LLM)
 
 | Field | Correct | Accuracy |
 | --- | --- | --- |
@@ -31,9 +31,8 @@ Generated 2026-10-26 by `python -m evaluation.evaluate`. Dataset: `evaluation/da
 
 | Retriever | Hit@1 | Hit@3 | MRR | Recall@6 |
 | --- | --- | --- | --- | --- |
-| TF-IDF keyword baseline | 79% | 86% | 0.84 | 87% |
-
-_MiniLM retriever not run: the model could not be loaded (ValueError: Could not load model sentence-transformers/all-MiniLM-L6-v2 from any source.). Run this script where the model can download (or is cached) to fill in that row._
+| TF-IDF keyword baseline | 79% | 86% | 0.83 | 87% |
+| MiniLM embeddings (production) | 79% | 86% | 0.85 | 96% |
 
 ## 4. Requirement matching and scores
 
@@ -47,9 +46,9 @@ Status accuracy vs. reviewer labels: **92%** (13 labelled requirements).
 
 | Case | Requirements | MATCH | PARTIAL | NOT_FOUND | Score | Class |
 | --- | --- | --- | --- | --- | --- | --- |
-| demo-001 vs ABC lumbar policy | 7 | 5 | 0 | 2 | 86.5 | Strong |
-| demo-002 vs Northstar cervical policy | 4 | 1 | 2 | 1 | 49.0 | Weak |
-| demo-003 vs Summit lumbar policy | 6 | 3 | 1 | 2 | 73.4 | Moderate |
+| demo-001 vs Bharat Suraksha lumbar guideline | 7 | 5 | 0 | 2 | 86.4 | Strong |
+| demo-002 vs Navjeevan cervical guideline | 4 | 1 | 2 | 1 | 49.0 | Weak |
+| demo-003 vs Sahyog lumbar guideline | 6 | 3 | 1 | 2 | 73.4 | Moderate |
 
 ## 5. Where it fails
 
@@ -60,7 +59,7 @@ Status accuracy vs. reviewer labels: **92%** (13 labelled requirements).
 | hard-informal-phrasing | treatment_failed | true | false |
 | hard-informal-phrasing | physician_recommendation | true | false |
 | hard-prose-letter | patientId | "PT-10099" | null |
-| hard-prose-letter | payer | "Summit Care Insurance" | null |
-| hard-prose-letter | procedure | "knee MRI" | null |
+| hard-prose-letter | payer | "Sahyog General Insurance Ltd." | null |
+| hard-prose-letter | procedure | "knee arthroscopy" | null |
 | hard-prose-letter | dateOfService | "2026-05-14" | null |
-| demo-002 vs Northstar cervical policy | conservative_treatment | "PARTIAL" | "MATCH" |
+| demo-002 vs Navjeevan cervical guideline | conservative_treatment | "PARTIAL" | "MATCH" |

@@ -82,4 +82,4 @@ function startDeadlineMonitor() {
   return timer;
 }
 
-module.exports = { startDeadlineMonitor, checkDeadlines, backfillDeadlines };
+module.exports = { startDeadlineMonitor };

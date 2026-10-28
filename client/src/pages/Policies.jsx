@@ -6,6 +6,7 @@ import { POLICY_NAVIGATOR_URL } from "../utils/links";
 import { SkeletonTable } from "../components/Skeletons";
 import api, { errorMessage } from "../services/api";
 import { useToast } from "../context/ToastContext";
+import { formatDate } from "../utils/format";
 
 export default function Policies() {
   const [policies, setPolicies] = useState(null);
@@ -87,12 +88,12 @@ export default function Policies() {
 
       <form onSubmit={handleUpload} className="card p-5 mb-6 grid sm:grid-cols-2 gap-4">
         <div>
-          <label className="label">Payer</label>
+          <label className="label">Insurer</label>
           <input className="input" value={form.payer} onChange={(e) => setForm({ ...form, payer: e.target.value })} placeholder="ABC Health Insurance" required />
         </div>
         <div>
           <label className="label">Policy Name</label>
-          <input className="input" value={form.policyName} onChange={(e) => setForm({ ...form, policyName: e.target.value })} placeholder="MRI Medical Necessity Policy" required />
+          <input className="input" value={form.policyName} onChange={(e) => setForm({ ...form, policyName: e.target.value })} placeholder="Lumbar Disc Surgery Guideline" required />
         </div>
         <div>
           <label className="label">Policy Type</label>
@@ -118,7 +119,7 @@ export default function Policies() {
           <thead>
             <tr className="border-b border-surface-border bg-surface-muted text-left text-xs text-ink-500 uppercase">
               <th className="px-4 py-3 font-medium">Policy Name</th>
-              <th className="px-4 py-3 font-medium">Payer</th>
+              <th className="px-4 py-3 font-medium">Insurer</th>
               <th className="px-4 py-3 font-medium">Type</th>
               <th className="px-4 py-3 font-medium">Version</th>
               <th className="px-4 py-3 font-medium">Uploaded</th>
@@ -139,7 +140,7 @@ export default function Policies() {
                 <td className="px-4 py-3 text-ink-700">{p.payer}</td>
                 <td className="px-4 py-3 text-ink-700">{p.policyType}</td>
                 <td className="px-4 py-3 text-ink-700">{p.version}</td>
-                <td className="px-4 py-3 text-ink-500">{new Date(p.createdAt).toLocaleDateString()}</td>
+                <td className="px-4 py-3 text-ink-500">{formatDate(p.createdAt)}</td>
                 <td className="px-4 py-3">
                   {p.indexed ? (
                     <span className="inline-flex items-center gap-1 text-green-700 text-xs font-medium">

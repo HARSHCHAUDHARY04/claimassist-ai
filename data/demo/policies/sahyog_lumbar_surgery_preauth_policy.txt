@@ -1,0 +1,36 @@
+SAHYOG GENERAL INSURANCE LTD. (FICTIONAL)
+CASHLESS PRE-AUTHORISATION GUIDELINE — PLANNED LUMBAR SPINE SURGERY
+Policy Version: 2026.1
+Effective Date: 2026-01-15
+Insurer: Sahyog General Insurance Ltd.
+Guideline ID: SGI-PREAUTH-LSPINE-2026
+
+--- PAGE 1 ---
+SECTION 1 — PRE-AUTHORISATION
+Pre-authorisation must be obtained from Sahyog General Insurance or its TPA
+before a planned lumbar spine surgery for cashless settlement. A claim for
+reimbursement after cashless denial shall include the complete clinical record.
+
+--- PAGE 2 ---
+SECTION 2 — MEDICAL NECESSITY CRITERIA
+
+2.1 Duration of Symptoms
+Low back pain or radiculopathy must have persisted for at least eight (8)
+weeks despite care, unless red-flag findings are documented.
+
+2.2 Conservative Treatment
+The insured person must have completed at least four (4) weeks of physiotherapy
+or a supervised home exercise programme before surgery.
+
+2.3 Treatment Failure
+Documentation must show that conservative treatment failed to produce
+clinically meaningful improvement.
+
+--- PAGE 3 ---
+2.4 Physician Documentation
+The treating physician must document the clinical rationale for surgery
+in the case papers.
+
+SECTION 3 — GUIDELINE REVIEW
+This is a synthetic demonstration guideline created for educational software
+testing. Sahyog General Insurance Ltd. is a fictional insurer.

@@ -5,7 +5,7 @@ const fs = require("fs");
 const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, "..", "..", "storage", "uploads");
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
-// Images are accepted for scanned EOBs / notes; the AI service OCRs them.
+// Images are accepted for scanned rejection letters / notes; the AI service OCRs them.
 const ALLOWED_EXTENSIONS = new Set([".pdf", ".txt", ".csv", ".json", ".png", ".jpg", ".jpeg", ".tif", ".tiff"]);
 const MAX_FILE_SIZE_BYTES = 15 * 1024 * 1024; // 15MB, generous for a demo prototype
 

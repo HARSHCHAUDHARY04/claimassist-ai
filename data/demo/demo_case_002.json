@@ -1,35 +1,35 @@
 {
   "patient": {
     "patientId": "PT-10046",
-    "name": "Elena Brooks",
+    "name": "Sunita Sharma",
     "isSynthetic": true
   },
   "claim": {
     "claimId": "CLM-2026-002",
     "patientId": "PT-10046",
-    "patientName": "Elena Brooks",
-    "payer": "Northstar Health Plan",
-    "procedure": "MRI Cervical Spine",
-    "procedureCode": "CPT 72141",
+    "patientName": "Sunita Sharma",
+    "payer": "Navjeevan Health Insurance Co. Ltd.",
+    "procedure": "In-patient management - Cervical Radiculopathy (3 days)",
+    "procedureCode": "PKG MED-0217",
     "diagnosisCode": "M54.12",
-    "denialCode": "CO-50",
-    "denialReason": "Medical Necessity",
-    "amount": 1850,
+    "denialCode": "MED-NEC",
+    "denialReason": "Hospitalisation not medically necessary",
+    "amount": 68500,
     "dateOfService": "2026-08-05",
     "denialDate": "2026-08-19",
-    "provider": "Dr. Kevin Osei, MD - Northside Family Medicine",
-    "eobExplanation": "Records do not show the required duration of symptoms or a completed course of conservative care before cervical MRI.",
+    "provider": "Lotus Care Hospital, Jaipur (Dr. Vikram Rathore, MD)",
+    "eobExplanation": "Records do not show the required duration of symptoms or a completed course of conservative care; the condition could have been treated on an OPD basis.",
     "status": "UPLOADED"
   },
   "policy": {
-    "policyName": "Northstar Health - Cervical Spine MRI Policy",
-    "payer": "Northstar Health Plan",
+    "policyName": "Navjeevan Health - Cervical Radiculopathy Admission Guideline",
+    "payer": "Navjeevan Health Insurance Co. Ltd.",
     "policyType": "Medical Necessity",
     "version": "2026.2",
-    "sourceFile": "northstar_cervical_mri_policy.txt"
+    "sourceFile": "navjeevan_cervical_admission_policy.txt"
   },
   "clinicalDocument": {
-    "title": "Patient Clinical Notes - Elena Brooks",
-    "sourceFile": "elena_brooks_clinical_notes.txt"
+    "title": "Patient Clinical Notes - Sunita Sharma",
+    "sourceFile": "sunita_sharma_clinical_notes.txt"
   }
 }

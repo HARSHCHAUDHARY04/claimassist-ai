@@ -82,12 +82,12 @@ def compute_appealability_score(
             },
             "denialSpecificity": {
                 "value": denial_specificity,
-                "detail": "Whether the denial code maps to a known, well-defined category",
+                "detail": "Whether the rejection reason maps to a known, well-defined category",
                 "weight": WEIGHTS["denialSpecificity"],
             },
         },
         "disclaimer": (
-            "This score reflects how well current documentation aligns with the payer's "
+            "This score reflects how well current documentation aligns with the insurer's "
             "stated policy requirements. It is NOT a guaranteed approval probability and "
             "does not constitute legal or medical advice."
         ),

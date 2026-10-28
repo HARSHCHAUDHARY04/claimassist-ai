@@ -82,7 +82,7 @@ describe("OutcomeCard", () => {
 
   it("lets a decided outcome be changed, including to a partial amount", () => {
     render(<OutcomeCard appeal={{ _id: "a1", status: "APPROVED", outcome: "WON", recoveredAmount: 2400 }} claim={claim} onUpdated={() => {}} />);
-    expect(screen.getByText("$2,400 recovered")).toBeDefined();
+    expect(screen.getByText("₹2,400 recovered")).toBeDefined();
     fireEvent.click(screen.getByText("Change outcome"));
     fireEvent.click(screen.getByText("Partially won"));
     expect(screen.getByLabelText(/Amount recovered/)).toBeDefined();

@@ -4,6 +4,7 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
 import { useIsDarkMode } from "../../hooks/useIsDarkMode";
+import { formatINR, formatINRCompact } from "../../utils/format";
 
 const COLORS = ["#4f46e5", "#818cf8", "#16a34a", "#d97706", "#dc2626", "#0ea5e9", "#a855f7"];
 
@@ -138,8 +139,8 @@ export function RecoveryByMonthChart({ data }) {
       <LineChart data={data}>
         <CartesianGrid strokeDasharray="3 3" stroke={theme.grid} />
         <XAxis dataKey="month" tick={{ fontSize: 11, fill: theme.tick }} stroke={theme.axisLine} />
-        <YAxis tick={{ fontSize: 11, fill: theme.tick }} stroke={theme.axisLine} tickFormatter={(v) => `$${v / 1000}k`} />
-        <Tooltip content={<ChartTooltip formatter={(v) => `$${v.toLocaleString()}`} />} cursor={{ stroke: theme.axisLine, strokeDasharray: "4 4" }} />
+        <YAxis tick={{ fontSize: 11, fill: theme.tick }} stroke={theme.axisLine} tickFormatter={formatINRCompact} />
+        <Tooltip content={<ChartTooltip formatter={formatINR} />} cursor={{ stroke: theme.axisLine, strokeDasharray: "4 4" }} />
         <Line type="monotone" dataKey="total" stroke="#16a34a" strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 5 }} />
       </LineChart>
     </ResponsiveContainer>
@@ -180,7 +181,7 @@ export function WinRateChart({ data, labelKey = "key" }) {
                 <p className="font-medium text-ink-900 dark:text-white mb-1">{label}</p>
                 <p className="text-ink-700 dark:text-slate-300">Win rate: <span className="font-medium">{payload[0].value}%</span></p>
                 <p className="text-ink-500 dark:text-slate-400">
-                  {payload[0].payload.wins} won of {payload[0].payload.decided} decided · ${Number(payload[0].payload.recovered || 0).toLocaleString()} recovered
+                  {payload[0].payload.wins} won of {payload[0].payload.decided} decided · {formatINR(payload[0].payload.recovered)} recovered
                 </p>
               </div>
             ) : null

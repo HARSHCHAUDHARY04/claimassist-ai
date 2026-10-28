@@ -1,436 +1,389 @@
 """
-Demo denial-code dictionary.
+Demo rejection-reason dictionary for Indian health insurance claims.
 
-This is intentionally a small, illustrative dictionary for a college
-prototype and is NOT an authoritative source of CARC/RARC codes.
-Unknown codes are handled gracefully via `get_denial_info`.
+Indian insurers and TPAs don't share a standard code set the way US payers
+use CARC/RARC codes, so this prototype uses short mnemonic codes (e.g.
+"MED-NEC") for the rejection / deduction reasons that come up most often in
+cashless and reimbursement claims. It is illustrative for a college
+prototype and NOT legal or regulatory advice; IRDAI references are summaries
+of the Master Circular on Health Insurance (May 2024) and earlier
+standardisation guidelines. Unknown codes are handled via `get_denial_info`.
 
 Each entry carries:
-  - category / explanation: what the denial means
-  - resolution: "appeal" (argue the payer's decision), "corrected_claim"
-    (fix and resubmit rather than appeal), or "not_appealable" (a patient
-    responsibility adjustment, not a coverage decision)
-  - appealPrior: a rough 0-1 prior for how often this kind of denial is
+  - category / explanation: what the rejection means
+  - resolution: "appeal" (contest the insurer's decision), "corrected_claim"
+    (fix and resubmit rather than contest), or "not_appealable" (a policy
+    term the member is bound by, not a coverage decision)
+  - appealPrior: a rough 0-1 prior for how often this kind of rejection is
     overturned. Used only to triage claims *before* clinical analysis has
     produced a real appealability score. Illustrative, not empirical.
-  - recommendedAction: next step for the billing team
-  - requiredDocuments: what to gather before appealing / resubmitting
-  - appealStrategy: the argument the appeal letter leads with
+  - recommendedAction: next step for the hospital / claims desk
+  - requiredDocuments: what to gather before filing the grievance
+  - appealStrategy: the argument the grievance letter leads with
 """
 
 import re
 
 DENIAL_CODES = {
-    "CO-4": {
-        "category": "Modifier Missing/Inconsistent",
+    "MED-NEC": {
+        "category": "Hospitalisation Not Medically Necessary",
         "explanation": (
-            "The procedure code is inconsistent with the modifier used, or a "
-            "required modifier is missing."
+            "The insurer considers the admission or procedure not medically necessary, or treatable "
+            "on an outpatient (OPD) basis."
         ),
-        "resolution": "corrected_claim",
-        "appealPrior": 0.75,
-        "recommendedAction": "Review the CPT/HCPCS modifier requirements and submit a corrected claim.",
-        "requiredDocuments": [
-            "Corrected claim with the appropriate modifier",
-            "Operative/procedure note supporting the modifier",
-        ],
-        "appealStrategy": (
-            "The service was rendered as documented; the original submission omitted or misapplied a "
-            "modifier. The enclosed documentation supports the corrected coding."
-        ),
-    },
-    "CO-11": {
-        "category": "Diagnosis Inconsistent with Procedure",
-        "explanation": "The diagnosis code submitted is inconsistent with the procedure performed.",
-        "resolution": "appeal",
-        "appealPrior": 0.6,
-        "recommendedAction": (
-            "Confirm ICD-10 coding against the clinical notes; resubmit with the correct diagnosis or "
-            "appeal with documentation linking the diagnosis to the procedure."
-        ),
-        "requiredDocuments": [
-            "Clinical notes documenting the diagnosis",
-            "Physician rationale linking the diagnosis to the procedure",
-        ],
-        "appealStrategy": (
-            "The patient's documented diagnosis directly supports the procedure performed, as shown in "
-            "the enclosed clinical notes."
-        ),
-    },
-    "CO-16": {
-        "category": "Missing/Incomplete Information",
-        "explanation": (
-            "Claim was denied because required information (e.g. a modifier, "
-            "referral, or supporting documentation) was missing or incomplete."
-        ),
-        "resolution": "corrected_claim",
-        "appealPrior": 0.8,
-        "recommendedAction": "Identify the missing element from the remark code and resubmit with it attached.",
-        "requiredDocuments": [
-            "The specific missing information named in the remark code",
-            "Corrected claim form",
-        ],
-        "appealStrategy": (
-            "The information the payer identified as missing is now provided in full with this submission."
-        ),
-    },
-    "CO-18": {
-        "category": "Duplicate Claim/Service",
-        "explanation": (
-            "Service was denied because it is an exact duplicate of a claim "
-            "or service already submitted and adjudicated."
-        ),
-        "resolution": "appeal",
-        "appealPrior": 0.15,
-        "recommendedAction": (
-            "Check whether the original claim was paid. Appeal only if the services were distinct "
-            "(e.g. separate sessions or sites), using the appropriate modifier."
-        ),
-        "requiredDocuments": [
-            "Documentation showing the services were separate and distinct",
-            "Timestamps or session notes for each service",
-        ],
-        "appealStrategy": (
-            "The services billed were separate and distinct encounters, not a duplicate submission, as "
-            "shown in the enclosed records."
-        ),
-    },
-    "CO-22": {
-        "category": "Coordination of Benefits",
-        "explanation": "This care may be covered by another payer per coordination of benefits.",
-        "resolution": "corrected_claim",
-        "appealPrior": 0.5,
-        "recommendedAction": (
-            "Verify primary/secondary coverage with the patient; bill the primary payer first or "
-            "provide proof that this payer is primary."
-        ),
-        "requiredDocuments": [
-            "Coordination-of-benefits information from the patient",
-            "Primary payer's EOB, if applicable",
-        ],
-        "appealStrategy": (
-            "This payer is the member's primary coverage for the date of service, as confirmed by the "
-            "enclosed coordination-of-benefits documentation."
-        ),
-    },
-    "CO-27": {
-        "category": "Coverage Terminated",
-        "explanation": "Expenses were incurred after the patient's coverage terminated.",
-        "resolution": "appeal",
-        "appealPrior": 0.2,
-        "recommendedAction": (
-            "Verify eligibility on the date of service. Appeal only if eligibility records show "
-            "active coverage; otherwise bill the correct payer or the patient."
-        ),
-        "requiredDocuments": ["Eligibility verification for the date of service"],
-        "appealStrategy": (
-            "The member's coverage was active on the date of service, as shown by the enclosed "
-            "eligibility verification."
-        ),
-    },
-    "CO-29": {
-        "category": "Timely Filing",
-        "explanation": (
-            "Claim was denied because it was submitted after the payer's "
-            "timely filing limit had expired."
-        ),
-        "resolution": "appeal",
-        "appealPrior": 0.25,
-        "recommendedAction": (
-            "Appeal only with proof of timely original submission (clearinghouse acceptance report) "
-            "or a qualifying delay reason."
-        ),
-        "requiredDocuments": [
-            "Clearinghouse acceptance report or proof of original submission date",
-            "Documentation of any qualifying delay",
-        ],
-        "appealStrategy": (
-            "The claim was originally submitted within the payer's timely filing limit, as shown by the "
-            "enclosed proof of submission."
-        ),
-    },
-    "CO-45": {
-        "category": "Charge Exceeds Fee Schedule",
-        "explanation": (
-            "The charge exceeds the maximum allowable amount under the "
-            "payer's fee schedule or contracted rate."
-        ),
-        "resolution": "not_appealable",
-        "appealPrior": 0.1,
-        "recommendedAction": (
-            "Usually a contractual write-off. Appeal only if the allowed amount doesn't match the "
-            "contracted rate."
-        ),
-        "requiredDocuments": ["Payer contract / fee schedule showing the correct rate"],
-        "appealStrategy": (
-            "The allowed amount applied is inconsistent with the contracted fee schedule enclosed."
-        ),
-    },
-    "CO-50": {
-        "category": "Medical Necessity",
-        "explanation": (
-            "Service was denied because the payer determined that medical "
-            "necessity requirements were not sufficiently demonstrated in "
-            "the submitted documentation."
-        ),
-        "resolution": "appeal",
-        "appealPrior": 0.7,
-        "recommendedAction": (
-            "Appeal with clinical documentation mapped to each of the payer's medical-necessity "
-            "criteria."
-        ),
-        "requiredDocuments": [
-            "Clinical notes documenting symptom duration and severity",
-            "Conservative treatment history and outcome",
-            "Physician letter of medical necessity",
-        ],
-        "appealStrategy": (
-            "The patient's clinical record satisfies each of the payer's published medical-necessity "
-            "criteria for this service, as mapped requirement-by-requirement below."
-        ),
-    },
-    "CO-96": {
-        "category": "Non-Covered Charge",
-        "explanation": (
-            "Charge is considered non-covered under the terms of the "
-            "member's benefit plan."
-        ),
-        "resolution": "appeal",
-        "appealPrior": 0.3,
-        "recommendedAction": (
-            "Check the plan's benefit exclusions. Appeal if the service falls under a covered benefit "
-            "or an exception applies."
-        ),
-        "requiredDocuments": [
-            "Plan benefit language showing coverage",
-            "Clinical documentation supporting an exception",
-        ],
-        "appealStrategy": (
-            "The service falls within a covered benefit under the member's plan, per the policy language "
-            "cited below."
-        ),
-    },
-    "CO-97": {
-        "category": "Bundled/Included Service",
-        "explanation": (
-            "The benefit for this service is included in the payment or "
-            "allowance for another service that has already been adjudicated."
-        ),
-        "resolution": "appeal",
-        "appealPrior": 0.4,
-        "recommendedAction": (
-            "Check NCCI edits. If the service was separate and distinct, resubmit with modifier 59 or "
-            "an X{EPSU} modifier and supporting notes."
-        ),
-        "requiredDocuments": [
-            "Documentation that the service was separate and distinct",
-            "Corrected claim with the appropriate modifier",
-        ],
-        "appealStrategy": (
-            "The service was separate and distinct from the service it was bundled with, and is separately "
-            "reimbursable."
-        ),
-    },
-    "CO-109": {
-        "category": "Wrong Payer",
-        "explanation": "The claim/service is not covered by this payer; it should be sent to the correct payer.",
-        "resolution": "corrected_claim",
-        "appealPrior": 0.3,
-        "recommendedAction": "Identify the correct payer (e.g. a Medicare Advantage or Medicaid plan) and submit there.",
-        "requiredDocuments": ["Updated insurance information from the patient"],
-        "appealStrategy": (
-            "This payer is responsible for the member's coverage on the date of service, per the enclosed "
-            "eligibility records."
-        ),
-    },
-    "CO-119": {
-        "category": "Benefit Maximum Reached",
-        "explanation": "The benefit maximum for this time period or occurrence has been reached.",
-        "resolution": "appeal",
-        "appealPrior": 0.2,
-        "recommendedAction": (
-            "Verify the benefit accumulator. Appeal if visits were miscounted or if the plan allows a "
-            "medical-necessity exception."
-        ),
-        "requiredDocuments": [
-            "Visit history for the benefit period",
-            "Medical necessity letter for exception requests",
-        ],
-        "appealStrategy": (
-            "The benefit limit was applied in error, or continued treatment qualifies for a "
-            "medical-necessity exception as documented."
-        ),
-    },
-    "CO-151": {
-        "category": "Frequency/Units Not Supported",
-        "explanation": (
-            "Payment was adjusted because the payer deems the information submitted does not support "
-            "this many services or this frequency."
-        ),
-        "resolution": "appeal",
-        "appealPrior": 0.6,
-        "recommendedAction": "Appeal with documentation justifying the number or frequency of services.",
-        "requiredDocuments": [
-            "Clinical notes justifying the frequency/units",
-            "Treatment plan with goals and progress",
-        ],
-        "appealStrategy": (
-            "The number and frequency of services billed were clinically necessary, as documented in the "
-            "treatment plan and progress notes."
-        ),
-    },
-    "CO-167": {
-        "category": "Diagnosis Not Covered",
-        "explanation": "The diagnosis (or diagnoses) submitted is not covered.",
-        "resolution": "appeal",
-        "appealPrior": 0.35,
-        "recommendedAction": (
-            "Confirm diagnosis coding is complete and most specific; appeal if a covered secondary "
-            "diagnosis supports the service."
-        ),
-        "requiredDocuments": [
-            "Clinical notes with all relevant diagnoses",
-            "Policy language listing covered diagnoses",
-        ],
-        "appealStrategy": (
-            "The patient's documented diagnoses include conditions for which this service is covered under "
-            "the policy cited below."
-        ),
-    },
-    "CO-197": {
-        "category": "Prior Authorization Absent",
-        "explanation": "Precertification, authorization, or notification was absent.",
         "resolution": "appeal",
         "appealPrior": 0.55,
         "recommendedAction": (
-            "Check whether an authorization exists under another number. Otherwise request retroactive "
-            "authorization, citing urgency and medical necessity."
+            "Gather the treating doctor's notes showing symptom duration, conservative treatment tried, "
+            "and why admission/surgery was required, then file a grievance with the insurer's GRO."
         ),
         "requiredDocuments": [
-            "Authorization number or proof of the authorization request",
-            "Documentation of urgency, if the service couldn't wait",
-            "Clinical documentation of medical necessity",
+            "Treating doctor's clinical notes and indoor case papers",
+            "Record of conservative treatment (physiotherapy, medicines) and its outcome",
+            "Investigation reports (MRI, X-ray, blood tests) supporting the diagnosis",
+            "Doctor's certificate explaining why hospitalisation was necessary",
         ],
         "appealStrategy": (
-            "Authorization was obtained or requested, or the service met the criteria for retroactive "
-            "authorization, and the service was medically necessary as documented."
+            "The hospitalisation was medically necessary under the policy's own criteria. The enclosed "
+            "records document the duration of symptoms, the conservative treatment that failed, and the "
+            "treating doctor's rationale for admission."
         ),
     },
-    "CO-236": {
-        "category": "Procedure Combination Not Compatible (NCCI)",
+    "DIAG-ONLY": {
+        "category": "Admission Primarily for Investigation",
         "explanation": (
-            "This procedure or procedure/modifier combination is not compatible with another procedure "
-            "or modifier provided on the same day."
+            "The insurer states the patient was admitted mainly for diagnostic tests or evaluation, "
+            "without active treatment."
         ),
-        "resolution": "corrected_claim",
-        "appealPrior": 0.5,
-        "recommendedAction": "Review NCCI procedure-to-procedure edits; resubmit with a correct modifier if the services were distinct.",
+        "resolution": "appeal",
+        "appealPrior": 0.45,
+        "recommendedAction": "Show the active treatment given during the stay (medication, procedures, monitoring).",
         "requiredDocuments": [
-            "Procedure notes showing separate anatomical sites or sessions",
-            "Corrected claim with modifier",
+            "Indoor case papers and treatment chart",
+            "Medication administration record",
+            "Discharge summary listing treatment given",
         ],
         "appealStrategy": (
-            "The procedures were performed at separate sites or sessions and qualify for an NCCI "
-            "modifier exception."
+            "The admission involved active treatment, not only investigation, as shown in the enclosed "
+            "treatment chart and discharge summary."
         ),
     },
-    "CO-252": {
-        "category": "Attachment Required",
-        "explanation": "An attachment or other documentation is required to adjudicate this claim.",
+    "DOCS-INCOMPLETE": {
+        "category": "Documents Incomplete / Not Submitted",
+        "explanation": "The claim was closed or rejected because required documents were not submitted.",
         "resolution": "corrected_claim",
         "appealPrior": 0.8,
-        "recommendedAction": "Send the requested attachment with the claim reference number.",
-        "requiredDocuments": ["The attachment named in the remark code (notes, reports, or invoices)"],
-        "appealStrategy": "The documentation required to adjudicate this claim is enclosed.",
-    },
-    "PR-1": {
-        "category": "Patient Deductible",
-        "explanation": (
-            "Amount applied to the member's deductible; this is a patient "
-            "responsibility adjustment rather than a denial of coverage."
+        "recommendedAction": "Submit the missing documents listed in the insurer's deficiency letter and request reopening.",
+        "requiredDocuments": [
+            "Documents listed in the insurer's query / deficiency letter",
+            "Final hospital bill with itemised breakup and payment receipts",
+            "Discharge summary and investigation reports",
+        ],
+        "appealStrategy": (
+            "All documents requested by the insurer are now enclosed; we request that the claim be "
+            "reopened and assessed on merit."
         ),
-        "resolution": "not_appealable",
-        "appealPrior": 0.05,
-        "recommendedAction": "Bill the patient. Not an appealable coverage denial.",
-        "requiredDocuments": [],
-        "appealStrategy": "",
     },
-    "PR-2": {
-        "category": "Patient Coinsurance",
+    "PED-NONDISCLOSURE": {
+        "category": "Non-Disclosure of Pre-Existing Disease",
         "explanation": (
-            "Amount applied to the member's coinsurance; this is a patient "
-            "responsibility adjustment rather than a denial of coverage."
+            "The insurer alleges a pre-existing disease (PED) or material fact was not disclosed in the "
+            "proposal form."
         ),
-        "resolution": "not_appealable",
-        "appealPrior": 0.05,
-        "recommendedAction": "Bill the patient. Not an appealable coverage denial.",
-        "requiredDocuments": [],
-        "appealStrategy": "",
+        "resolution": "appeal",
+        "appealPrior": 0.35,
+        "recommendedAction": (
+            "Check whether the condition was actually diagnosed or treated before the policy began, and "
+            "whether the policy has completed the 60-month moratorium period."
+        ),
+        "requiredDocuments": [
+            "Proposal form and policy schedule (with inception date)",
+            "Treating doctor's certificate on date of first diagnosis",
+            "Past medical records, if any, showing no prior diagnosis or treatment",
+        ],
+        "appealStrategy": (
+            "The condition was not diagnosed or treated before the policy began, so there was nothing to "
+            "disclose. Where the policy has completed 60 months of continuous cover, IRDAI's moratorium "
+            "provision bars contesting the policy on grounds of non-disclosure, except for proven fraud."
+        ),
     },
-    "PR-3": {
-        "category": "Patient Copayment",
-        "explanation": "Amount applied to the member's copayment; a patient responsibility adjustment.",
-        "resolution": "not_appealable",
-        "appealPrior": 0.05,
-        "recommendedAction": "Bill the patient. Not an appealable coverage denial.",
-        "requiredDocuments": [],
-        "appealStrategy": "",
+    "PED-WAITING": {
+        "category": "Pre-Existing Disease Waiting Period",
+        "explanation": "The treated condition is treated as pre-existing and the PED waiting period has not been completed.",
+        "resolution": "appeal",
+        "appealPrior": 0.3,
+        "recommendedAction": (
+            "Verify whether the condition is actually pre-existing and whether portability or continuity "
+            "credit reduces the waiting period (IRDAI caps the PED waiting period at 36 months)."
+        ),
+        "requiredDocuments": [
+            "Policy schedule showing inception and any portability credit",
+            "Doctor's certificate on onset and first diagnosis of the condition",
+        ],
+        "appealStrategy": (
+            "The condition treated is not a pre-existing disease as defined in the policy, or the waiting "
+            "period has been served once continuity credit is applied."
+        ),
     },
-    "PR-204": {
-        "category": "Not Covered by Benefit Plan",
-        "explanation": "This service/equipment/drug is not covered under the patient's current benefit plan.",
+    "INITIAL-WAITING": {
+        "category": "Initial 30-Day Waiting Period",
+        "explanation": "Treatment occurred within the policy's initial waiting period (typically 30 days).",
         "resolution": "appeal",
         "appealPrior": 0.25,
         "recommendedAction": (
-            "Confirm the plan's exclusions. Appeal only if an exception or a covered benefit applies; "
-            "otherwise the patient may be responsible (with a signed waiver/ABN)."
+            "Check whether hospitalisation was due to an accident (exempt from the initial waiting "
+            "period) or whether this is a renewal or ported policy."
         ),
         "requiredDocuments": [
-            "Plan documents showing coverage or an exception process",
-            "Signed patient waiver/ABN, if applicable",
+            "Policy schedule and previous policy (for renewals / portability)",
+            "Accident records (MLC / FIR) if the admission was due to an accident",
         ],
         "appealStrategy": (
-            "The service is covered under the member's plan, or qualifies for the plan's exception "
-            "process, as set out below."
+            "The initial waiting period does not apply because the hospitalisation resulted from an "
+            "accident, or because cover is continuous from an earlier policy."
         ),
     },
-    "OA-23": {
-        "category": "Prior Payer Adjudication",
-        "explanation": "Adjusted for the impact of prior payer(s) adjudication, including payments and/or adjustments.",
-        "resolution": "corrected_claim",
-        "appealPrior": 0.2,
-        "recommendedAction": "Reconcile against the primary payer's EOB; resubmit if the secondary calculation is wrong.",
-        "requiredDocuments": ["Primary payer's EOB"],
+    "SPECIFIC-WAITING": {
+        "category": "Specific Disease Waiting Period",
+        "explanation": (
+            "The condition falls under a listed specific-disease waiting period (e.g. cataract, hernia, "
+            "joint replacement) that has not been completed."
+        ),
+        "resolution": "appeal",
+        "appealPrior": 0.3,
+        "recommendedAction": "Confirm the diagnosis is actually one of the listed conditions and check continuity credit.",
+        "requiredDocuments": [
+            "Final diagnosis with ICD-10 code",
+            "Policy wording listing specific-disease waiting periods",
+        ],
         "appealStrategy": (
-            "The secondary payment was calculated incorrectly given the primary payer's adjudication "
-            "enclosed."
+            "The condition treated is not among the conditions listed under the specific waiting period "
+            "clause, as shown by the documented diagnosis."
+        ),
+    },
+    "PERM-EXCLUSION": {
+        "category": "Permanent Policy Exclusion",
+        "explanation": "The treatment is listed as a permanent exclusion (e.g. cosmetic, experimental, self-inflicted injury).",
+        "resolution": "appeal",
+        "appealPrior": 0.2,
+        "recommendedAction": "Check whether the treatment was medically necessary (e.g. reconstruction after an accident or illness).",
+        "requiredDocuments": [
+            "Doctor's certificate on the medical purpose of the treatment",
+            "Policy exclusion clause cited in the rejection letter",
+        ],
+        "appealStrategy": (
+            "The treatment was medically necessary and therefore outside the cited exclusion, which applies "
+            "to elective or cosmetic treatment only."
+        ),
+    },
+    "MIN-24H": {
+        "category": "Less Than 24 Hours Hospitalisation",
+        "explanation": (
+            "The stay was under 24 hours and the insurer says the procedure is not a listed day-care "
+            "procedure."
+        ),
+        "resolution": "appeal",
+        "appealPrior": 0.5,
+        "recommendedAction": (
+            "Check the policy's day-care procedure list; procedures that need under 24 hours because of "
+            "advances in technology are typically covered as day care."
+        ),
+        "requiredDocuments": [
+            "Discharge summary with admission/discharge times",
+            "Policy day-care procedure list",
+            "Doctor's note on the nature of the procedure and anaesthesia used",
+        ],
+        "appealStrategy": (
+            "The procedure is a day-care procedure that, owing to advances in medical technology, does not "
+            "require 24 hours of hospitalisation, and is covered under the policy's day-care benefit."
+        ),
+    },
+    "LATE-INTIMATION": {
+        "category": "Late Intimation / Late Submission",
+        "explanation": "The claim was intimated or documents were submitted after the time limit in the policy.",
+        "resolution": "appeal",
+        "appealPrior": 0.6,
+        "recommendedAction": (
+            "Explain the reason for the delay. IRDAI guidance discourages rejecting otherwise valid claims "
+            "solely for delay when the delay is reasonably explained."
+        ),
+        "requiredDocuments": [
+            "Letter explaining the reason for delay, with supporting proof",
+            "Complete claim documents",
+        ],
+        "appealStrategy": (
+            "The delay in intimation was for genuine reasons explained in the enclosed letter. The claim is "
+            "otherwise admissible and should be assessed on merit."
+        ),
+    },
+    "CASHLESS-DENIED": {
+        "category": "Cashless Pre-Authorisation Denied",
+        "explanation": (
+            "The insurer/TPA declined the cashless pre-authorisation request. This is not a rejection of "
+            "the claim itself."
+        ),
+        "resolution": "appeal",
+        "appealPrior": 0.6,
+        "recommendedAction": (
+            "File a reimbursement claim with full documents, or resubmit pre-authorisation with the "
+            "clinical details the TPA asked for."
+        ),
+        "requiredDocuments": [
+            "Pre-authorisation request form and the denial letter",
+            "Treating doctor's notes supporting the planned treatment",
+            "Investigation reports",
+        ],
+        "appealStrategy": (
+            "Cashless was declined for want of information at the pre-authorisation stage. The enclosed "
+            "clinical records establish that the treatment meets the policy's criteria, and the claim "
+            "should be admitted."
+        ),
+    },
+    "ROOM-RENT-CAP": {
+        "category": "Room Rent Limit — Proportionate Deduction",
+        "explanation": (
+            "The patient's room exceeded the policy's room-rent limit, so associated charges were reduced "
+            "proportionately."
+        ),
+        "resolution": "appeal",
+        "appealPrior": 0.45,
+        "recommendedAction": (
+            "Check that the deduction wasn't applied to charges that are exempt from proportionate "
+            "deduction (such as medicines, consumables, implants and diagnostics), and whether a room in "
+            "the eligible category was available."
+        ),
+        "requiredDocuments": [
+            "Itemised hospital bill",
+            "Hospital certificate on room availability at admission, if relevant",
+        ],
+        "appealStrategy": (
+            "The proportionate deduction was applied to charges that should not be reduced on account of "
+            "room category, as itemised in the enclosed bill."
+        ),
+    },
+    "NON-PAYABLE": {
+        "category": "Non-Payable Items Deducted",
+        "explanation": "Items on the insurer's non-payable list (consumables, admin charges) were deducted.",
+        "resolution": "appeal",
+        "appealPrior": 0.4,
+        "recommendedAction": (
+            "Compare deducted items against IRDAI's standard list of non-payable items and the policy's "
+            "consumables cover, if any."
+        ),
+        "requiredDocuments": ["Itemised hospital bill", "Insurer's settlement letter showing deductions"],
+        "appealStrategy": (
+            "Some of the deducted items are payable under the policy and are not on the standard list of "
+            "non-payable items."
+        ),
+    },
+    "SI-EXHAUSTED": {
+        "category": "Sum Insured Exhausted",
+        "explanation": "The policy's sum insured for the year has already been used up.",
+        "resolution": "not_appealable",
+        "appealPrior": 0.1,
+        "recommendedAction": "Check for restoration/recharge benefit, cumulative bonus, or a top-up / super top-up policy.",
+        "requiredDocuments": ["Policy schedule showing sum insured, cumulative bonus and restoration benefit"],
+        "appealStrategy": (
+            "The policy's restoration benefit / cumulative bonus provides additional cover that was not "
+            "applied when the claim was assessed."
+        ),
+    },
+    "POLICY-LAPSED": {
+        "category": "Policy Not in Force",
+        "explanation": "The insurer says the policy had lapsed or was not active on the date of admission.",
+        "resolution": "appeal",
+        "appealPrior": 0.3,
+        "recommendedAction": "Check renewal payment dates and whether admission fell within the grace period.",
+        "requiredDocuments": ["Premium payment receipts", "Renewal notice and policy schedule"],
+        "appealStrategy": (
+            "The policy was in force on the date of admission, as the renewal premium was paid within the "
+            "grace period (receipts enclosed)."
+        ),
+    },
+    "NON-NETWORK": {
+        "category": "Excluded / Non-Network Hospital",
+        "explanation": "Treatment was taken at a hospital the insurer has excluded or that is outside its network.",
+        "resolution": "appeal",
+        "appealPrior": 0.35,
+        "recommendedAction": (
+            "For non-network hospitals, claim reimbursement. For excluded hospitals, show the admission "
+            "was an emergency."
+        ),
+        "requiredDocuments": ["Emergency admission notes", "Hospital registration details"],
+        "appealStrategy": (
+            "The admission was a medical emergency requiring treatment at the nearest available hospital, "
+            "as documented in the enclosed emergency notes."
+        ),
+    },
+    "OPD-NOT-COVERED": {
+        "category": "Outpatient Treatment Not Covered",
+        "explanation": "The insurer classifies the treatment as outpatient (OPD), which the policy does not cover.",
+        "resolution": "appeal",
+        "appealPrior": 0.3,
+        "recommendedAction": "Show that the treatment required admission or qualifies as a day-care procedure.",
+        "requiredDocuments": ["Admission and discharge records", "Doctor's certificate on the need for admission"],
+        "appealStrategy": (
+            "The treatment required hospitalisation (or qualifies as day care) and is therefore covered as "
+            "in-patient treatment."
+        ),
+    },
+    "COPAY": {
+        "category": "Co-Payment Deduction",
+        "explanation": "A co-payment percentage specified in the policy was deducted from the claim.",
+        "resolution": "not_appealable",
+        "appealPrior": 0.1,
+        "recommendedAction": "Verify the co-pay percentage and conditions against the policy schedule.",
+        "requiredDocuments": ["Policy schedule showing co-payment terms"],
+        "appealStrategy": "The co-payment was applied at a higher rate than the policy schedule specifies.",
+    },
+    "DUPLICATE": {
+        "category": "Duplicate Claim",
+        "explanation": "The insurer believes this claim was already submitted or settled.",
+        "resolution": "corrected_claim",
+        "appealPrior": 0.5,
+        "recommendedAction": "Compare with earlier claims for the same patient; clarify if this is a separate admission.",
+        "requiredDocuments": ["Claim numbers and dates of earlier admissions", "Separate discharge summaries"],
+        "appealStrategy": "This claim relates to a separate admission, as shown by the distinct dates and records.",
+    },
+    "FRAUD-SUSPECT": {
+        "category": "Suspected Misrepresentation / Fraud",
+        "explanation": "The insurer has rejected the claim citing suspected fraud or misrepresentation.",
+        "resolution": "appeal",
+        "appealPrior": 0.15,
+        "recommendedAction": (
+            "Ask for the specific grounds and evidence relied on. Escalate early to the Insurance "
+            "Ombudsman if the insurer's reply is not satisfactory."
+        ),
+        "requiredDocuments": [
+            "Complete original hospital records and bills",
+            "Payment receipts and bank statements",
+            "Insurer's investigation report, if shared",
+        ],
+        "appealStrategy": (
+            "The admission and treatment are genuine and fully documented in the enclosed original records. "
+            "The rejection does not identify specific evidence of fraud."
         ),
     },
 }
 
 UNKNOWN_CODE_FALLBACK = {
-    "category": "Unknown / Unmapped Denial Code",
+    "category": "Unknown / Unmapped Rejection Reason",
     "explanation": (
-        "This denial code is not present in the demo dictionary. Manual "
-        "review is required to determine the denial category and whether "
-        "an appeal is appropriate."
+        "This rejection reason is not in the demo dictionary. Read the insurer's rejection letter, "
+        "which must state the reason and the policy clause relied on, to decide whether to contest it."
     ),
     "resolution": "appeal",
     "appealPrior": 0.4,
-    "recommendedAction": "Look up the code and any remark codes on the EOB, then decide whether to appeal.",
+    "recommendedAction": "Read the policy clause cited in the rejection letter, then decide whether to file a grievance.",
     "requiredDocuments": [],
     "appealStrategy": "",
 }
 
-_CODE_RE = re.compile(r"^\s*([A-Za-z]{2})\s*-?\s*(\d{1,3})\s*$")
-
 
 def normalize_code(code: str) -> str:
-    """"co50", "CO 50" and "CO-50" all normalize to "CO-50"."""
-    match = _CODE_RE.match(code or "")
-    if not match:
-        return (code or "").strip().upper()
-    return f"{match.group(1).upper()}-{int(match.group(2))}"
+    """"med nec", "Med_Nec" and "MED-NEC" all normalize to "MED-NEC"."""
+    cleaned = re.sub(r"[\s_]+", "-", (code or "").strip().upper())
+    return re.sub(r"-{2,}", "-", cleaned).strip("-")
 
 
 def get_denial_info(code: str) -> dict:

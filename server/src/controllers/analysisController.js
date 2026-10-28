@@ -8,8 +8,7 @@ const ClinicalDocument = require("../models/ClinicalDocument");
 const asyncHandler = require("../utils/asyncHandler");
 const ai = require("../services/aiServiceClient");
 const { getDenialInfo, isKnownDenial, evaluatePolicy } = require("../services/claimPipeline");
-
-const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, "..", "..", "storage", "uploads");
+const { UPLOAD_DIR } = require("../middleware/upload");
 const DEMO_CLINICAL_DIR = path.join(
   process.env.DEMO_DATA_DIR || path.join(__dirname, "..", "..", "..", "data", "demo"),
   "clinical"
@@ -40,7 +39,7 @@ const analyzeClaim = asyncHandler(async (req, res) => {
     if (policy) {
       policyId = policy.policyId;
     } else {
-      return res.status(422).json({ success: false, error: `No indexed policy found for payer "${claim.payer}".` });
+      return res.status(422).json({ success: false, error: `No indexed policy found for insurer "${claim.payer}".` });
     }
   }
 
@@ -207,7 +206,7 @@ const chatWithClaim = asyncHandler(async (req, res) => {
   const analysis = await Analysis.findOne({ claimId: claim.claimId });
   const policyId = await resolvePolicyId(claim, analysis);
   if (!policyId) {
-    return res.status(422).json({ success: false, error: `No indexed policy found for payer "${claim.payer}".` });
+    return res.status(422).json({ success: false, error: `No indexed policy found for insurer "${claim.payer}".` });
   }
 
   const history = (Array.isArray(req.body.history) ? req.body.history : [])
