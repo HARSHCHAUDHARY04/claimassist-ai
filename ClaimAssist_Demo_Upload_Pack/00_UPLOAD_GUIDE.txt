@@ -1,0 +1,43 @@
+CLAIMASSIST AI - LIVE UPLOAD DEMO (Case CLM-2026-004, synthetic data)
+=====================================================================
+
+All names, insurers, hospitals and policy numbers in this pack are
+fictional. Upload in this order, then analyze. Values in quotes must be
+typed exactly.
+
+1. CLAIMS page -> Browse Files -> 01_Rejection_Letter_CLM-2026-004.pdf
+   Expect: CLM-2026-004, Priya Nair, Kaveri Health Insurance Co. Ltd.,
+           Anterior Cervical Discectomy and Fusion (C5-C6), PKG SPN-0420,
+           ICD-10 M50.12, MED-NEC, ₹2,85,000,
+           admitted 15/09/2026, rejected 26/09/2026 - all fields parsed.
+
+2. POLICIES page
+   Insurer:      "Kaveri Health Insurance Co. Ltd."  (must match the claim's insurer)
+   Policy Name:  Kaveri Health - Cervical Spine Surgery Guideline
+   Policy Type:  Medical Necessity
+   Version:      2026.2
+   File:         04_Policy_Kaveri_Cervical_Spine_Surgery.pdf  -> Upload Policy
+   Expect: Indexed (8 chunks)
+
+3. CLINICAL DOCUMENTS page
+   Related Claim ID: "CLM-2026-004"
+   Patient ID:       "PT-10048"
+   Document Title:   Patient Clinical Notes - Priya Nair
+   File: ONE of these (not both):
+     02_Clinical_Report_Priya_Nair.pdf           normal PDF (fast)
+     03b_Clinical_Report_page1_SCANNED.png       scanned image -> shows OCR (~3 s)
+     03_Clinical_Report_SCANNED.pdf              3-page scan -> OCR (~15 s, slower)
+   (The scanned files need Tesseract installed on the AI service.)
+
+4. Open CLM-2026-004 -> Analyze Claim
+   Expect: 4 of 4 requirements MATCH (guideline sections 3.1-3.4),
+           appealability about 98, class STRONG.
+
+5. Generate Appeal -> Approve as reviewer -> Download PDF.
+
+Optional: Claims -> Batch Import (CSV) -> 05_Batch_Claims_Import.csv
+          (8 valid claims; 2 rows are invalid on purpose - a duplicate
+          claim ID and a missing claim ID - to show skip reporting).
+
+If you need to repeat the demo, delete CLM-2026-004, its clinical document
+and the Kaveri Health policy first.
