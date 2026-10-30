@@ -38,8 +38,10 @@ export default function Policies() {
     const formData = new FormData();
     formData.append("file", file);
     Object.entries(form).forEach(([k, v]) => formData.append(k, v));
+    let policyId;
     try {
-      await api.post("/policies/upload", formData, { headers: { "Content-Type": "multipart/form-data" } });
+      const res = await api.post("/policies/upload", formData, { headers: { "Content-Type": "multipart/form-data" } });
+      policyId = res.data.data.policyId;
       setFile(null);
       if (fileInput.current) fileInput.current.value = "";
       setForm({ payer: "", policyName: "", policyType: "Medical Necessity", version: "1.0" });
@@ -50,6 +52,9 @@ export default function Policies() {
     } finally {
       setBusy(false);
     }
+    // Index straight away so the policy is usable for analysis; the row still
+    // shows Uploaded -> Indexing… -> Indexed, and "Index Now" remains for retries.
+    if (policyId) await handleIndex(policyId);
   }
 
   async function handleIndex(policyId) {
@@ -89,11 +94,11 @@ export default function Policies() {
       <form onSubmit={handleUpload} className="card p-5 mb-6 grid sm:grid-cols-2 gap-4">
         <div>
           <label className="label">Insurer</label>
-          <input className="input" value={form.payer} onChange={(e) => setForm({ ...form, payer: e.target.value })} placeholder="ABC Health Insurance" required />
+          <input className="input" value={form.payer} onChange={(e) => setForm({ ...form, payer: e.target.value })} placeholder="e.g. Bharat Suraksha Health Insurance Ltd." required />
         </div>
         <div>
           <label className="label">Policy Name</label>
-          <input className="input" value={form.policyName} onChange={(e) => setForm({ ...form, policyName: e.target.value })} placeholder="Lumbar Disc Surgery Guideline" required />
+          <input className="input" value={form.policyName} onChange={(e) => setForm({ ...form, policyName: e.target.value })} placeholder="e.g. Lumbar Disc Surgery Guideline" required />
         </div>
         <div>
           <label className="label">Policy Type</label>

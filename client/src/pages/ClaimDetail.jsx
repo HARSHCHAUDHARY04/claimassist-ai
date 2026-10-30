@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Sparkles, FileSearch, ArrowLeft, AlertCircle } from "lucide-react";
+import { Sparkles, FileSearch, ArrowLeft, AlertCircle, Building2, IndianRupee } from "lucide-react";
 import DashboardLayout from "../layouts/DashboardLayout";
 import StatusBadge from "../components/StatusBadge";
+import ScoreGauge from "../components/ScoreGauge";
+import WorkflowTracker from "../components/WorkflowTracker";
+import { formatINR } from "../utils/format";
 import DeadlineBadge from "../components/DeadlineBadge";
 import AnalysisProgress from "../components/AnalysisProgress";
 import { SkeletonCard } from "../components/Skeletons";
@@ -55,31 +58,24 @@ export default function ClaimDetail() {
       const c = await api.get(`/claims/${id}`);
       const claimData = c.data.data;
       setClaim(claimData);
-      try {
-        const a = await api.get(`/claims/${id}/analysis`);
-        setAnalysis(a.data.data);
-      } catch {
-        setAnalysis(null);
-      }
-      try {
-        const appeals = await api.get(`/appeals?claimId=${id}`);
-        setAppeal(appeals.data.data[0] || null);
-      } catch {
-        setAppeal(null);
-      }
-      try {
-        const docRes = await api.get(`/clinical-documents?claimId=${id}`);
-        setClinicalDoc(docRes.data.data[0] || null);
-      } catch {
-        setClinicalDoc(null);
-      }
-      try {
-        const polRes = await api.get(`/policies`);
-        const found = polRes.data.data.find(p => p.payer.toLowerCase() === claimData.payer.toLowerCase());
-        setPolicy(found || null);
-      } catch {
-        setPolicy(null);
-      }
+      // Independent lookups: fetch together so a slow database doesn't make
+      // the page wait for each one in turn. A missing piece is just null.
+      const [a, appeals, docRes, polRes] = await Promise.allSettled([
+        api.get(`/claims/${id}/analysis`),
+        api.get(`/appeals?claimId=${id}`),
+        api.get(`/clinical-documents?claimId=${id}`),
+        api.get(`/policies`),
+      ]);
+      setAnalysis(a.status === "fulfilled" ? a.value.data.data : null);
+      setAppeal(appeals.status === "fulfilled" ? appeals.value.data.data[0] || null : null);
+      setClinicalDoc(docRes.status === "fulfilled" ? docRes.value.data.data[0] || null : null);
+      // Same insurer-name comparison as the server: ignore case and punctuation.
+      const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      setPolicy(
+        polRes.status === "fulfilled"
+          ? polRes.value.data.data.find((p) => norm(p.payer) === norm(claimData.payer)) || null
+          : null
+      );
     } catch (err) {
       setError(errorMessage(err));
     }
@@ -136,10 +132,55 @@ export default function ClaimDetail() {
         <ArrowLeft size={15} /> Back to Claims
       </button>
 
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3 }}
+        className="relative overflow-hidden rounded-2xl mb-5 p-5 sm:p-6 bg-gradient-to-br from-brand-600 via-brand-700 to-violet-700 text-white shadow-lg shadow-brand-900/10"
+      >
+        <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/10 blur-2xl" aria-hidden="true" />
+        <div className="pointer-events-none absolute right-40 -bottom-24 h-48 w-48 rounded-full bg-violet-400/20 blur-2xl" aria-hidden="true" />
+        <div className="relative flex flex-wrap items-center justify-between gap-5">
+          <div className="min-w-0">
+            <p className="text-xs font-medium uppercase tracking-wider text-brand-100/80">{claim.claimId}</p>
+            <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight">{claim.patientName || "Unnamed patient"}</h2>
+            <p className="mt-1 text-sm text-brand-100 max-w-xl">{claim.procedure}</p>
+            <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+              <span className="inline-flex items-center gap-1.5 text-brand-50"><Building2 size={15} className="opacity-80" /> {claim.payer}</span>
+              {claim.amount != null && (
+                <span className="inline-flex items-center gap-1.5 font-semibold"><IndianRupee size={15} className="opacity-80" /> {formatINR(claim.amount).replace("₹", "")}</span>
+              )}
+              {claim.denialCode && (
+                <span className="inline-flex items-center rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-semibold tracking-wide ring-1 ring-white/25">{claim.denialCode}</span>
+              )}
+            </div>
+          </div>
+          {analysis?.appealability?.score != null && (
+            <div className="flex items-center gap-3 rounded-2xl bg-white/95 dark:bg-slate-900/95 px-4 py-3 text-ink-900 shadow-sm">
+              <ScoreGauge score={analysis.appealability.score} classification={analysis.appealability.classification} size={76} label={false} />
+              <div>
+                <p className="text-[11px] font-medium uppercase tracking-wide text-ink-500 dark:text-slate-400">Appealability</p>
+                <div className="mt-1"><StatusBadge status={analysis.appealability.classification} /></div>
+              </div>
+            </div>
+          )}
+        </div>
+      </motion.div>
+
+      <WorkflowTracker
+        steps={[
+          { label: "Claim uploaded", done: true, hint: "Rejection letter parsed" },
+          { label: "Policy indexed", done: Boolean(policy?.indexed), hint: policy?.indexed ? "Ready for search" : "Upload insurer policy", onClick: () => navigate("/policies") },
+          { label: "Clinical notes", done: Boolean(clinicalDoc), hint: clinicalDoc ? "Linked to claim" : "Upload doctor’s notes", onClick: () => navigate("/clinical-documents") },
+          { label: "Analyzed", done: Boolean(analysis), hint: analysis ? "Requirements matched" : "Run Analyze Claim" },
+          { label: "Appeal drafted", done: Boolean(appeal), hint: appeal ? "Draft ready" : "Generate Appeal" },
+          { label: "Approved", done: appeal?.status === "APPROVED", hint: appeal?.status === "APPROVED" ? "Second reviewer signed off" : "Needs a reviewer" },
+        ]}
+      />
+
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <div className="flex items-center gap-3">
           <StatusBadge status={claim.status} />
-          {claim.appealabilityClassification && <StatusBadge status={claim.appealabilityClassification} />}
           <DeadlineBadge deadline={claim.deadline} date={claim.appealDeadline} />
         </div>
         <div className="flex gap-2">

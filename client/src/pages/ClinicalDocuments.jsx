@@ -59,15 +59,15 @@ export default function ClinicalDocuments() {
       <form onSubmit={handleUpload} className="card p-5 mb-6 grid sm:grid-cols-2 gap-4">
         <div>
           <label className="label">Related Claim ID (optional)</label>
-          <input className="input" value={form.claimId} onChange={(e) => setForm({ ...form, claimId: e.target.value })} placeholder="CLM-2026-001" />
+          <input className="input" value={form.claimId} onChange={(e) => setForm({ ...form, claimId: e.target.value })} placeholder="e.g. CLM-2026-001" />
         </div>
         <div>
           <label className="label">Patient ID (optional)</label>
-          <input className="input" value={form.patientId} onChange={(e) => setForm({ ...form, patientId: e.target.value })} placeholder="PT-10045" />
+          <input className="input" value={form.patientId} onChange={(e) => setForm({ ...form, patientId: e.target.value })} placeholder="e.g. PT-10045" />
         </div>
         <div className="sm:col-span-2">
           <label className="label">Document Title</label>
-          <input className="input" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Patient Clinical Notes" required />
+          <input className="input" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Patient Clinical Notes" required />
         </div>
         <div className="sm:col-span-2">
           <label className="label">Clinical Document (PDF, TXT, or scanned image)</label>

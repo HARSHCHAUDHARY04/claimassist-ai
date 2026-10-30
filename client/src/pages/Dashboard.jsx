@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { FileText, AlertTriangle, TrendingUp, FileCheck2, IndianRupee, CheckCircle2, Clock, Sparkles, BadgeIndianRupee } from "lucide-react";
+import { FileText, AlertTriangle, TrendingUp, FileCheck2, IndianRupee, CheckCircle2, Clock, Sparkles, BadgeIndianRupee, Upload, BookOpen, Stethoscope } from "lucide-react";
 import DashboardLayout from "../layouts/DashboardLayout";
 import StatCard from "../components/StatCard";
 import UpcomingDeadlines from "../components/UpcomingDeadlines";
@@ -10,6 +10,13 @@ import { ChartCard, ClaimsByStatusChart, DenialCodeDistributionChart, RecoveryBy
 import api, { errorMessage } from "../services/api";
 import { useToast } from "../context/ToastContext";
 import { useAuth } from "../context/AuthContext";
+
+const WORKFLOW_STEPS = [
+  { title: "Upload claim", desc: "Rejection letter or batch CSV", icon: Upload, to: "/claims" },
+  { title: "Add policy", desc: "Insurer guideline PDF", icon: BookOpen, to: "/policies" },
+  { title: "Add clinical notes", desc: "PDF or scanned image", icon: Stethoscope, to: "/clinical-documents" },
+  { title: "Analyze & appeal", desc: "Score, review, approve", icon: FileCheck2, to: "/appeals" },
+];
 
 export default function Dashboard() {
   const [stats, setStats] = useState(null);
@@ -50,17 +57,69 @@ export default function Dashboard() {
     }
   }
 
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const firstName = user?.name ? user.name.split(" ")[0] : "";
+
   return (
     <DashboardLayout title="Dashboard">
-      <div className="flex items-center justify-between mb-6">
-        <p className="text-sm text-ink-500">
-          Welcome back{user?.name ? `, ${user.name.split(" ")[0]}` : ""}. Here's what's moving through the pipeline.
-        </p>
-        <button onClick={handleLoadDemoCase} disabled={loadingDemo} className="btn-primary">
-          <Sparkles size={15} className={loadingDemo ? "animate-spin" : ""} />
-          {loadingDemo ? "Loading demo case…" : "Load Demo Case"}
-        </button>
-      </div>
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35 }}
+        className="relative overflow-hidden rounded-2xl mb-6 p-6 sm:p-7 bg-gradient-to-br from-brand-600 via-brand-700 to-violet-700 text-white shadow-lg shadow-brand-900/10"
+      >
+        <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-white/10 blur-2xl" aria-hidden="true" />
+        <div className="pointer-events-none absolute left-1/3 -bottom-28 h-56 w-56 rounded-full bg-violet-400/25 blur-2xl" aria-hidden="true" />
+        <div className="relative flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-sm font-medium text-brand-100">
+              {greeting}{firstName ? `, ${firstName}` : ""} 👋
+            </p>
+            <h2 className="mt-1 font-display text-2xl sm:text-3xl font-semibold tracking-tight">
+              Turn rejected claims into evidence-backed appeals
+            </h2>
+            <p className="mt-2 text-sm text-brand-100 max-w-xl">
+              Upload the rejection letter, the insurer’s policy and the doctor’s notes. ClaimAssist checks every requirement and drafts a cited appeal.
+            </p>
+          </div>
+          {user?.role === "admin" && (
+            <button
+              onClick={handleLoadDemoCase}
+              disabled={loadingDemo}
+              className="btn bg-white text-brand-700 shadow-md hover:bg-brand-50 hover:shadow-lg"
+            >
+              <Sparkles size={15} className={loadingDemo ? "animate-spin" : ""} />
+              {loadingDemo ? "Loading demo case…" : "Load Demo Case"}
+            </button>
+          )}
+        </div>
+        <div className="relative mt-6 grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {WORKFLOW_STEPS.map((s, i) => (
+            <motion.button
+              key={s.title}
+              type="button"
+              onClick={() => navigate(s.to)}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.15 + i * 0.07 }}
+              whileHover={{ y: -2 }}
+              className="group text-left rounded-xl bg-white/10 hover:bg-white/15 ring-1 ring-white/20 backdrop-blur-sm px-4 py-3 transition-colors"
+            >
+              <div className="flex items-center gap-2">
+                <span className="h-7 w-7 rounded-lg bg-white/20 flex items-center justify-center">
+                  <s.icon size={15} />
+                </span>
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-brand-100">Step {i + 1}</span>
+              </div>
+              <p className="mt-2 text-sm font-semibold">{s.title}</p>
+              <p className="text-xs text-brand-100/90">
+                {s.desc} <span className="inline-block transition-transform group-hover:translate-x-0.5">→</span>
+              </p>
+            </motion.button>
+          ))}
+        </div>
+      </motion.div>
 
       {error && (
         <div className="mb-5 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</div>

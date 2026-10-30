@@ -29,7 +29,7 @@ export default function Sidebar({ open, onClose }) {
     <>
       <div className="flex items-center justify-between px-6 h-16 border-b border-surface-border dark:border-slate-800">
         <div className="flex items-center gap-2">
-          <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center shadow-sm">
+          <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-brand-500 to-violet-600 flex items-center justify-center shadow-md shadow-brand-500/30">
             <ShieldCheck className="h-4.5 w-4.5 text-white" size={18} />
           </div>
           <span className="font-display font-semibold text-ink-900 dark:text-white tracking-tight">ClaimAssist AI</span>
@@ -54,9 +54,11 @@ export default function Sidebar({ open, onClose }) {
               {isActive && (
                 <motion.div
                   layoutId="sidebar-active-pill"
-                  className="absolute inset-0 bg-brand-50 dark:bg-brand-950/40 rounded-lg"
+                  className="absolute inset-0 bg-gradient-to-r from-brand-50 to-violet-50/60 dark:from-brand-950/50 dark:to-violet-950/30 rounded-lg"
                   transition={{ type: "spring", stiffness: 500, damping: 35 }}
-                />
+                >
+                  <span className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full bg-gradient-to-b from-brand-500 to-violet-500" />
+                </motion.div>
               )}
               <Icon size={17} className="relative z-10" />
               <span className="relative z-10">{label}</span>
