@@ -36,7 +36,12 @@ FIELD_PATTERNS = {
     "patientId": r"(?:patient\s*id|member\s*id|uhid)\s*[:\-]?\s*([A-Za-z0-9\-]+)",
 }
 
-EOB_EXPLANATION_PATTERN = r'(?:eob\s*explanation|insurer.?s\s*remarks|remarks)\s*[:\-]?\s*"?(.+?)"?(?:\n\n|\Z)'
+# Quoted remarks end at the closing quote; PDF text has no blank lines, so
+# unquoted remarks otherwise run to the next blank line or the end of the text.
+EOB_EXPLANATION_PATTERN = (
+    r'(?:eob\s*explanation|insurer.?s\s*remarks|remarks)\s*[:\-]?\s*'
+    r'(?:"([^"]+)"|(.+?)(?:\n\n|\Z))'
+)
 
 # Date the insurer issued the rejection; the grievance timeline counts from here.
 # Kept out of FIELD_PATTERNS so it doesn't affect extraction confidence.
@@ -194,7 +199,7 @@ def parse_claim_text(text: str) -> dict:
     result["dateOfService"] = normalize_date(result.get("dateOfService"))
 
     eob_match = re.search(EOB_EXPLANATION_PATTERN, text, re.IGNORECASE | re.DOTALL)
-    result["eobExplanation"] = _clean(eob_match.group(1)) if eob_match else None
+    result["eobExplanation"] = _clean(eob_match.group(1) or eob_match.group(2)) if eob_match else None
     result["denialDate"] = _extract_denial_date(text)
 
     result["fieldSources"] = {f: "regex" for f in FIELD_PATTERNS if result.get(f) is not None}

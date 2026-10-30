@@ -88,3 +88,15 @@ def test_format_inr_uses_lakh_grouping():
     assert format_inr(245000) == "₹2,45,000.00"
     assert format_inr(12345678, 0) == "₹1,23,45,678"
     assert format_inr(None) == "N/A"
+
+
+def test_quoted_remarks_stop_at_closing_quote():
+    # PDF text extraction has no blank lines, so the footer follows directly.
+    text = (
+        "Claim No: CLM-2026-004\nRejection Code: MED-NEC\nProcedure: ACDF\nInsurer: Kaveri Health\n"
+        'Remarks:\n"Records do not establish\nmedical necessity."\nRejection date: 26/09/2026\n'
+        "You may write to our Grievance Redressal Officer."
+    )
+    result = parse_claim_text(text)
+    assert result["eobExplanation"] == "Records do not establish\nmedical necessity."
+    assert result["denialDate"] == "2026-09-26"
