@@ -8,7 +8,10 @@ function redactUri(uri) {
 async function connectDB() {
   const uri = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/claimassist";
   try {
-    await mongoose.connect(uri);
+    // Keep connections open: against a remote cluster (Atlas) each new TLS
+    // connection costs several slow round trips, so parallel queries that
+    // would otherwise open fresh connections stay fast.
+    await mongoose.connect(uri, { minPoolSize: 10, maxIdleTimeMS: 0 });
     console.log(`[db] Connected to MongoDB at ${redactUri(uri)}`);
   } catch (err) {
     console.error("[db] MongoDB connection failed:", err.message);

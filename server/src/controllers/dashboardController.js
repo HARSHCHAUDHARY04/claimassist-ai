@@ -41,63 +41,73 @@ async function getOutcomeSummary() {
 }
 
 const getStats = asyncHandler(async (req, res) => {
-  const [totalClaims, deniedClaims, appealableClaims, appealsGenerated, appealsApproved, appealsPending] =
-    await Promise.all([
-      Claim.countDocuments({}),
-      Claim.countDocuments({ denialCode: { $exists: true, $ne: null } }),
-      Claim.countDocuments({ appealabilityClassification: { $in: ["Strong", "Moderate"] } }),
-      Appeal.countDocuments({}),
-      Appeal.countDocuments({ status: "APPROVED" }),
-      Appeal.countDocuments({ status: { $in: ["DRAFT", "UNDER_REVIEW"] } }),
-    ]);
-
-  const potentialRecoveryAgg = await Claim.aggregate([
-    { $match: { appealabilityClassification: { $in: ["Strong", "Moderate"] } } },
-    { $group: { _id: null, total: { $sum: "$amount" } } },
+  // All independent, so run them concurrently: on a remote database each
+  // round trip can take hundreds of ms, and sequential awaits add up.
+  const [
+    totalClaims,
+    deniedClaims,
+    appealableClaims,
+    appealsGenerated,
+    appealsApproved,
+    appealsPending,
+    potentialRecoveryAgg,
+    totalDeniedAmountAgg,
+    claimsByStatus,
+    denialCodeDistribution,
+    recoveryByMonth,
+    appealsOverTime,
+    upcomingDeadlines,
+    outcomes,
+  ] = await Promise.all([
+    Claim.countDocuments({}),
+    Claim.countDocuments({ denialCode: { $exists: true, $ne: null } }),
+    Claim.countDocuments({ appealabilityClassification: { $in: ["Strong", "Moderate"] } }),
+    Appeal.countDocuments({}),
+    Appeal.countDocuments({ status: "APPROVED" }),
+    Appeal.countDocuments({ status: { $in: ["DRAFT", "UNDER_REVIEW"] } }),
+    Claim.aggregate([
+      { $match: { appealabilityClassification: { $in: ["Strong", "Moderate"] } } },
+      { $group: { _id: null, total: { $sum: "$amount" } } },
+    ]),
+    Claim.aggregate([
+      { $match: { denialCode: { $ne: null } } },
+      { $group: { _id: null, total: { $sum: "$amount" } } },
+    ]),
+    Claim.aggregate([
+      { $group: { _id: "$status", count: { $sum: 1 } } },
+      { $project: { status: "$_id", count: 1, _id: 0 } },
+    ]),
+    Claim.aggregate([
+      { $match: { denialCode: { $ne: null } } },
+      { $group: { _id: "$denialCode", count: { $sum: 1 } } },
+      { $project: { denialCode: "$_id", count: 1, _id: 0 } },
+    ]),
+    Claim.aggregate([
+      { $match: { appealabilityClassification: { $in: ["Strong", "Moderate"] } } },
+      {
+        $group: {
+          _id: { $dateToString: { format: "%Y-%m", date: "$createdAt" } },
+          total: { $sum: "$amount" },
+        },
+      },
+      { $project: { month: "$_id", total: 1, _id: 0 } },
+      { $sort: { month: 1 } },
+    ]),
+    Appeal.aggregate([
+      {
+        $group: {
+          _id: { $dateToString: { format: "%Y-%m", date: "$createdAt" } },
+          count: { $sum: 1 },
+        },
+      },
+      { $project: { month: "$_id", count: 1, _id: 0 } },
+      { $sort: { month: 1 } },
+    ]),
+    getUpcomingDeadlines(),
+    getOutcomeSummary(),
   ]);
   const potentialRecovery = potentialRecoveryAgg[0]?.total || 0;
-
-  const totalDeniedAmountAgg = await Claim.aggregate([
-    { $match: { denialCode: { $ne: null } } },
-    { $group: { _id: null, total: { $sum: "$amount" } } },
-  ]);
   const totalDeniedAmount = totalDeniedAmountAgg[0]?.total || 0;
-
-  const claimsByStatus = await Claim.aggregate([
-    { $group: { _id: "$status", count: { $sum: 1 } } },
-    { $project: { status: "$_id", count: 1, _id: 0 } },
-  ]);
-
-  const denialCodeDistribution = await Claim.aggregate([
-    { $match: { denialCode: { $ne: null } } },
-    { $group: { _id: "$denialCode", count: { $sum: 1 } } },
-    { $project: { denialCode: "$_id", count: 1, _id: 0 } },
-  ]);
-
-  const recoveryByMonth = await Claim.aggregate([
-    { $match: { appealabilityClassification: { $in: ["Strong", "Moderate"] } } },
-    {
-      $group: {
-        _id: { $dateToString: { format: "%Y-%m", date: "$createdAt" } },
-        total: { $sum: "$amount" },
-      },
-    },
-    { $project: { month: "$_id", total: 1, _id: 0 } },
-    { $sort: { month: 1 } },
-  ]);
-
-  const appealsOverTime = await Appeal.aggregate([
-    {
-      $group: {
-        _id: { $dateToString: { format: "%Y-%m", date: "$createdAt" } },
-        count: { $sum: 1 },
-      },
-    },
-    { $project: { month: "$_id", count: 1, _id: 0 } },
-    { $sort: { month: 1 } },
-  ]);
-
-  const [upcomingDeadlines, outcomes] = await Promise.all([getUpcomingDeadlines(), getOutcomeSummary()]);
 
   res.json({
     success: true,
