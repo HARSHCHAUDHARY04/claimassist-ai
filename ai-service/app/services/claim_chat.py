@@ -51,8 +51,31 @@ def _sentences(text: str) -> List[str]:
     return [s.strip() for s in re.split(r"(?<=[.!?])\s+", " ".join((text or "").split())) if len(s.strip()) > 20]
 
 
-def _build_sources(policy_chunks: List[Dict[str, Any]], matched_requirements: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def _build_sources(
+    policy_chunks: List[Dict[str, Any]],
+    matched_requirements: List[Dict[str, Any]],
+    claim: Optional[Dict[str, Any]] = None,
+) -> List[Dict[str, Any]]:
     sources = []
+    claim = claim or {}
+    # The insurer's own rejection wording, so "why was this denied/rejected?"
+    # is answerable from the claim record rather than only from policy text.
+    headline = ""
+    if claim.get("denialCode") or claim.get("denialReason"):
+        headline = "The claim was rejected/denied"
+        headline += f" with code {claim['denialCode']}" if claim.get("denialCode") else ""
+        headline += f" because: {claim['denialReason'].rstrip('.')}." if claim.get("denialReason") else "."
+    rejection = " ".join(s for s in [headline, claim.get("eobExplanation") or ""] if s)
+    if rejection:
+        sources.append({
+            "id": "S1",
+            "kind": "claim",
+            "label": f"Rejection letter, claim {claim.get('claimId', '')}".strip(),
+            "section": None,
+            "page": None,
+            "relevance": None,
+            "text": rejection,
+        })
     for chunk in policy_chunks:
         sources.append({
             "id": f"S{len(sources) + 1}",
@@ -74,6 +97,8 @@ def _build_sources(policy_chunks: List[Dict[str, Any]], matched_requirements: Li
             "text": (
                 f"Requirement: {r.get('requirement')} | Status: {r.get('status')} "
                 f"(confidence {r.get('confidence', 0)}%) | Patient evidence: {r.get('patientEvidence')}"
+                + (" | This evidence is missing or incomplete in the documents provided."
+                   if r.get("status") in ("NOT_FOUND", "PARTIAL") else "")
             ),
         })
     return sources
@@ -88,7 +113,7 @@ def _extractive_answer(question: str, sources: List[Dict[str, Any]]) -> Dict[str
     q = _tokens(question)
     scored = []
     for src in sources:
-        pieces = _sentences(src["text"]) if src["kind"] == "policy" else [src["text"]]
+        pieces = _sentences(src["text"]) if src["kind"] in ("policy", "claim") else [src["text"]]
         for sentence in pieces:
             overlap = len(q & _tokens(sentence))
             if overlap:
@@ -126,7 +151,7 @@ def answer_question(
         raise ValueError("Question is empty.")
 
     policy_chunks = retrieve_policy_sections(policy_id, question, TOP_K)
-    sources = _build_sources(policy_chunks, matched_requirements or [])
+    sources = _build_sources(policy_chunks, matched_requirements or [], claim)
     valid_ids = {s["id"] for s in sources}
 
     provider = get_llm_provider()

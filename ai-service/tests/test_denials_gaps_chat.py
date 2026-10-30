@@ -103,6 +103,14 @@ def test_extractive_chat_cites_policy_sentences(chunks):
     assert res["citations"][0]["section"] == "Section 3.1"
 
 
+def test_extractive_chat_answers_why_rejected_from_claim(chunks):
+    claim = {"claimId": "C1", "denialCode": "MED-NEC", "denialReason": "Surgery not medically necessary."}
+    res = claim_chat.answer_question("POL-1", "Why was this claim rejected?", claim)
+    assert res["grounded"] is True
+    assert "MED-NEC" in res["answer"]
+    assert res["citations"][0]["kind"] == "claim"
+
+
 def test_extractive_chat_admits_when_nothing_matches(chunks):
     res = claim_chat.answer_question("POL-1", "zebra quantum banana?", {})
     assert res["grounded"] is False

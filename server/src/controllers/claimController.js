@@ -328,8 +328,12 @@ async function loadDemoBundle(bundlePath, req) {
   if (!claim) {
     const denialAppealPrior = await lookupAppealPrior(bundle.claim.denialCode);
     claim = await Claim.create({ ...bundle.claim, denialAppealPrior, uploadedBy: req.user?.id });
-  } else if (claim.deletedAt) {
-    claim.deletedAt = null;
+  } else {
+    // Refresh the bundled fields so edits to the demo fixtures reach claims
+    // loaded earlier; status is kept so in-progress work isn't reset.
+    // eslint-disable-next-line no-unused-vars
+    const { status, ...bundleFields } = bundle.claim;
+    claim.set({ ...bundleFields, deletedAt: null });
     await claim.save();
   }
 

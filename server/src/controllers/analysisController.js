@@ -35,7 +35,7 @@ const analyzeClaim = asyncHandler(async (req, res) => {
 
   // #10 — Server-side fallback: look up the policy by payer if not specified
   if (!policyId) {
-    const policy = await Policy.findOne({ payer: claim.payer, indexed: true });
+    const policy = await findIndexedPolicyForPayer(claim.payer);
     if (policy) {
       policyId = policy.policyId;
     } else {
@@ -53,7 +53,7 @@ const analyzeClaim = asyncHandler(async (req, res) => {
     } else {
       return res.status(422).json({
         success: false,
-        error: "Provide clinicalRawText/clinicalFilePath or upload clinical notes first.",
+        error: `No clinical notes found for claim ${claim.claimId}. Upload them on the Clinical Documents page with Related Claim ID "${claim.claimId}".`,
       });
     }
   }
@@ -138,9 +138,24 @@ const getAnalysis = asyncHandler(async (req, res) => {
   res.json({ success: true, data: analysis });
 });
 
+// "Kaveri Health Insurance Co. Ltd." and "kaveri health insurance co ltd"
+// name the same insurer; compare on letters and digits only.
+function normalizePayer(payer) {
+  return String(payer || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+// Newest indexed policy whose insurer name matches the claim's, ignoring
+// case, punctuation and spacing (the insurer is typed by hand on upload).
+async function findIndexedPolicyForPayer(payer) {
+  const target = normalizePayer(payer);
+  if (!target) return null;
+  const policies = await Policy.find({ indexed: true }).sort({ createdAt: -1 });
+  return policies.find((p) => normalizePayer(p.payer) === target) || null;
+}
+
 async function resolvePolicyId(claim, analysis) {
   if (analysis?.policyId) return analysis.policyId;
-  const policy = await Policy.findOne({ payer: claim.payer, indexed: true });
+  const policy = await findIndexedPolicyForPayer(claim.payer);
   return policy?.policyId || null;
 }
 

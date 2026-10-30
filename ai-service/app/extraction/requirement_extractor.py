@@ -17,6 +17,11 @@ REQUIREMENT_SIGNAL_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
+# Sentences describing the guideline itself ("This guideline defines the
+# criteria that must be documented...") use obligation words but are not
+# requirements a claim can satisfy.
+DOCUMENT_META_PATTERN = re.compile(r"^this\s+(?:guideline|policy|document)\b", re.IGNORECASE)
+
 # Human-readable short labels inferred from keywords in the requirement text,
 # used to align requirements with clinical evidence fields during matching.
 LABEL_RULES = [
@@ -47,7 +52,7 @@ def extract_requirements(policy_chunks: List[Dict[str, Any]]) -> List[Dict[str, 
         for match in REQUIREMENT_SIGNAL_PATTERN.finditer(chunk["text"]):
             sentence = match.group(1).strip()
             normalized = re.sub(r"\s+", " ", sentence).lower()
-            if normalized in seen_text or len(sentence) < 15:
+            if normalized in seen_text or len(sentence) < 15 or DOCUMENT_META_PATTERN.match(sentence):
                 continue
             seen_text.add(normalized)
             requirements.append({
