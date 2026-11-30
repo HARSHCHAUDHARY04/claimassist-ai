@@ -333,7 +333,7 @@ export default function Topbar({ title, onMenuToggle }) {
           </motion.div>
           <div className="hidden lg:block leading-tight">
             <p className="text-sm font-medium text-ink-900 dark:text-white">{user?.name}</p>
-            <p className="text-xs text-ink-400 dark:text-slate-400 capitalize">{user?.role}</p>
+            <p className="text-xs text-ink-400 dark:text-slate-400"><span className="capitalize">{user?.role}</span>{user?.organization?.name ? ` · ${user.organization.name}` : ""}</p>
           </div>
           <button
             onClick={logout}

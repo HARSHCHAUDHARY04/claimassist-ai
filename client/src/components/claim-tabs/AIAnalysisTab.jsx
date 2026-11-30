@@ -24,6 +24,11 @@ export default function AIAnalysisTab({ analysis }) {
               </div>
             ))}
           </div>
+          {s.conflictCap && (
+            <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-3" data-testid="conflict-cap">
+              {s.conflictCap}
+            </p>
+          )}
           <p className="text-xs text-ink-400 italic border-t border-surface-border pt-3">{s.disclaimer}</p>
         </div>
       </div>

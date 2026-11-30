@@ -7,6 +7,7 @@ const {
   analyzeClaim, getAnalysis, comparePolicies, chatWithClaim,
 } = require("../controllers/analysisController");
 const { generateAppeal } = require("../controllers/appealController");
+const { analyzeBatch } = require("../controllers/jobController");
 const { requireAuth, requireRole } = require("../middleware/auth");
 const { upload } = require("../middleware/upload");
 
@@ -19,6 +20,7 @@ router.use(requireAuth);
 router.post("/demo", requireRole("admin"), loadDemoCase);
 router.post("/upload", requireRole("admin"), upload.single("file"), uploadClaim);
 router.post("/batch-upload", requireRole("admin"), upload.single("file"), batchUploadClaims);
+router.post("/analyze-batch", requireRole("admin"), analyzeBatch);
 router.get("/export/csv", exportClaimsCSV);
 
 router.post("/", requireRole("admin"), createClaim);

@@ -4,6 +4,7 @@ const Policy = require("../models/Policy");
 const asyncHandler = require("../utils/asyncHandler");
 const ai = require("../services/aiServiceClient");
 const { UPLOAD_DIR } = require("../middleware/upload");
+const { policyOwnedElsewhere } = require("../utils/policyOwnership");
 
 const uploadPolicy = asyncHandler(async (req, res) => {
   const { payer, policyName, policyType, version } = req.body;
@@ -54,6 +55,9 @@ const indexPolicyFromText = asyncHandler(async (req, res) => {
   const { policyId, payer, policyName, rawText } = req.body;
   if (!policyId || !payer || !policyName || !rawText) {
     return res.status(422).json({ success: false, error: "policyId, payer, policyName, and rawText are required." });
+  }
+  if (await policyOwnedElsewhere(policyId, req.user.organization)) {
+    return res.status(409).json({ success: false, error: `Policy ID ${policyId} is already in use. Choose another.` });
   }
   const result = await ai.indexPolicy({ policyId, payer, policyName, rawText });
 

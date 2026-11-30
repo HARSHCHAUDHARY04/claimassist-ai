@@ -1,130 +1,25 @@
-const path = require("path");
-const fs = require("fs");
 const Claim = require("../models/Claim");
 const Analysis = require("../models/Analysis");
-const Evidence = require("../models/Evidence");
 const Policy = require("../models/Policy");
-const ClinicalDocument = require("../models/ClinicalDocument");
 const asyncHandler = require("../utils/asyncHandler");
 const ai = require("../services/aiServiceClient");
-const { getDenialInfo, isKnownDenial, evaluatePolicy } = require("../services/claimPipeline");
-const { UPLOAD_DIR } = require("../middleware/upload");
-const DEMO_CLINICAL_DIR = path.join(
-  process.env.DEMO_DATA_DIR || path.join(__dirname, "..", "..", "..", "data", "demo"),
-  "clinical"
-);
+const { evaluatePolicy } = require("../services/claimPipeline");
+const { runAnalysis, AnalysisError, buildGapAdvice, findIndexedPolicyForPayer } = require("../services/analysisRunner");
 
-// Uploaded notes live in UPLOAD_DIR; the demo case's notes ship in the demo bundle.
-function resolveClinicalFile(sourceFile) {
-  const uploaded = path.join(UPLOAD_DIR, sourceFile);
-  if (fs.existsSync(uploaded)) return uploaded;
-  const demo = path.join(DEMO_CLINICAL_DIR, sourceFile);
-  return fs.existsSync(demo) ? demo : uploaded;
-}
-
-// Orchestrates the full pipeline (spec sections 8-14):
-// denial analysis -> RAG policy retrieval -> requirement extraction ->
-// clinical evidence extraction -> requirement matching -> appealability score.
-// This is the single most important endpoint in the app - it's what
-// "Analyze Claim" calls.
+// Orchestrates the full pipeline (spec sections 8-14) for one claim while the
+// user waits: denial analysis -> RAG policy retrieval -> requirement
+// extraction -> clinical evidence extraction -> requirement matching ->
+// appealability score. Many claims at once go through POST
+// /claims/analyze-batch and the background job queue instead.
 const analyzeClaim = asyncHandler(async (req, res) => {
-  const claim = await Claim.findOne({ claimId: req.params.id });
-  if (!claim) return res.status(404).json({ success: false, error: "Claim not found." });
-
-  let { policyId, clinicalRawText, clinicalFilePath } = req.body;
-
-  // #10 — Server-side fallback: look up the policy by payer if not specified
-  if (!policyId) {
-    const policy = await findIndexedPolicyForPayer(claim.payer);
-    if (policy) {
-      policyId = policy.policyId;
-    } else {
-      return res.status(422).json({ success: false, error: `No indexed policy found for insurer "${claim.payer}".` });
-    }
-  }
-
-  // #10 — Server-side fallback: look up clinical documents for this claim/patient if not provided
-  if (!clinicalRawText && !clinicalFilePath) {
-    const clinicalDoc = await ClinicalDocument.findOne({
-      $or: [{ claimId: claim.claimId }, { patientId: claim.patientId }]
-    });
-    if (clinicalDoc) {
-      clinicalFilePath = resolveClinicalFile(clinicalDoc.sourceFile);
-    } else {
-      return res.status(422).json({
-        success: false,
-        error: `No clinical notes found for claim ${claim.claimId}. Upload them on the Clinical Documents page with Related Claim ID "${claim.claimId}".`,
-      });
-    }
-  }
-
-  const previousStatus = claim.status;
-  claim.status = "PARSING";
-  await claim.save();
-
-  let denialInfo, clinicalEvidence, result;
   try {
-    denialInfo = await getDenialInfo(claim);
-    clinicalEvidence = await ai.extractClinicalEvidence(
-      clinicalRawText ? { rawText: clinicalRawText } : { filePath: clinicalFilePath }
-    );
-    result = await evaluatePolicy({ claim, policyId, denialInfo, clinicalEvidence });
+    const data = await runAnalysis(req.params.id, req.body || {});
+    res.json({ success: true, data });
   } catch (err) {
-    // Don't leave the claim stuck in PARSING if the AI service fails midway.
-    claim.status = previousStatus;
-    await claim.save();
+    if (err instanceof AnalysisError) return res.status(err.status).json({ success: false, error: err.message });
     throw err;
   }
-  const { policySections, requirements, matchedRequirements, appealability } = result;
-  const gapAdvice = await buildGapAdvice({ matchedRequirements, clinicalEvidence, denialInfo });
-
-  const analysis = await Analysis.findOneAndUpdate(
-    { claimId: claim.claimId },
-    {
-      claimId: claim.claimId, policyId, denialInfo, clinicalEvidence, policySections,
-      requirements, matchedRequirements, appealability, gapAdvice,
-    },
-    { upsert: true, new: true }
-  );
-
-  await Evidence.deleteMany({ claimId: claim.claimId });
-  await Evidence.insertMany(
-    matchedRequirements.map((m) => ({
-      claimId: claim.claimId,
-      requirementId: m.requirementId,
-      requirementText: m.requirement,
-      patientEvidence: m.patientEvidence,
-      status: m.status,
-      confidence: m.confidence,
-      sourcePage: m.source,
-    }))
-  );
-
-  const hasGaps = matchedRequirements.some((m) => m.status === "NOT_FOUND");
-  claim.status = hasGaps ? "NEEDS_EVIDENCE" : "READY_FOR_APPEAL";
-  claim.appealabilityScore = appealability.score;
-  claim.appealabilityClassification = appealability.classification;
-  if (denialInfo.appealPrior != null) claim.denialAppealPrior = denialInfo.appealPrior;
-  await claim.save();
-
-  res.json({ success: true, data: { claim, analysis } });
 });
-
-// Gap advice is supplementary: if the AI service can't produce it, the
-// analysis itself is still valid, so failures are logged, not thrown.
-async function buildGapAdvice({ matchedRequirements, clinicalEvidence, denialInfo }) {
-  try {
-    return await ai.gapAdvice({
-      matchedRequirements,
-      clinicalEvidence,
-      denialCodeKnown: isKnownDenial(denialInfo),
-      denialInfo,
-    });
-  } catch (err) {
-    console.error("[analysis] gap advice failed:", err.message);
-    return null;
-  }
-}
 
 const getAnalysis = asyncHandler(async (req, res) => {
   const analysis = await Analysis.findOne({ claimId: req.params.id });
@@ -137,21 +32,6 @@ const getAnalysis = asyncHandler(async (req, res) => {
   }
   res.json({ success: true, data: analysis });
 });
-
-// "Kaveri Health Insurance Co. Ltd." and "kaveri health insurance co ltd"
-// name the same insurer; compare on letters and digits only.
-function normalizePayer(payer) {
-  return String(payer || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-}
-
-// Newest indexed policy whose insurer name matches the claim's, ignoring
-// case, punctuation and spacing (the insurer is typed by hand on upload).
-async function findIndexedPolicyForPayer(payer) {
-  const target = normalizePayer(payer);
-  if (!target) return null;
-  const policies = await Policy.find({ indexed: true }).sort({ createdAt: -1 });
-  return policies.find((p) => normalizePayer(p.payer) === target) || null;
-}
 
 async function resolvePolicyId(claim, analysis) {
   if (analysis?.policyId) return analysis.policyId;

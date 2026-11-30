@@ -196,7 +196,7 @@ class TfidfRetriever:
 class EmbeddingRetriever:
     """The production retriever: all-MiniLM-L6-v2 via fastembed, cosine similarity
     (same model, normalisation and scoring as app/rag)."""
-    name = "MiniLM embeddings (production)"
+    name = "MiniLM embeddings only"
 
     def __init__(self):
         from app.rag.policy_indexer import get_embedding_model
@@ -212,6 +212,49 @@ class EmbeddingRetriever:
         q = self.model.encode([query], normalize_embeddings=True)[0]
         scores = self.mat @ q
         return list(np.argsort(-scores))
+
+
+class BM25Retriever:
+    """Production keyword retriever (app/rag/keyword.py) — also the offline fallback."""
+    name = "BM25 keyword (offline fallback)"
+
+    def fit(self, chunks):
+        from app.rag.keyword import BM25
+        self.chunks = chunks
+        self.bm25 = BM25([f"{c['section']} {c['text']}" for c in chunks])
+        return self
+
+    def rank(self, query):
+        scores = self.bm25.scores(query)
+        return sorted(range(len(self.chunks)), key=lambda i: scores[i], reverse=True)
+
+
+class HybridRetriever(EmbeddingRetriever):
+    """Production default: weighted fusion of MiniLM cosine and normalised BM25
+    (same fuse_scores() as app/rag/rag_engine.py)."""
+    name = "Hybrid MiniLM + BM25 (production)"
+    weight = None
+
+    def fit(self, chunks):
+        from app.rag.keyword import BM25
+        super().fit(chunks)
+        self.bm25 = BM25([f"{c['section']} {c['text']}" for c in chunks])
+        return self
+
+    def rank(self, query):
+        from app.rag.rag_engine import fuse_scores, DENSE_WEIGHT
+        q = self.model.encode([query], normalize_embeddings=True)[0]
+        dense = [float(x) for x in (self.mat @ q)]
+        fused = fuse_scores(dense, self.bm25.normalized_scores(query), self.weight if self.weight is not None else DENSE_WEIGHT)
+        return sorted(range(len(self.chunks)), key=lambda i: fused[i], reverse=True)
+
+
+def _hybrid_with(weight):
+    class _H(HybridRetriever):
+        pass
+    _H.weight = weight
+    _H.name = f"Hybrid, dense weight {weight}"
+    return _H
 
 
 def _is_relevant(chunk, prefixes):
@@ -294,10 +337,13 @@ def main(argv=None):
     clinical = eval_clinical()
     claims = eval_claims()
     tfidf = eval_retrieval(TfidfRetriever)
-    emb, emb_error = None, None
+    bm25 = eval_retrieval(BM25Retriever)
+    emb, hyb, sweep, emb_error = None, None, [], None
     if not args.no_embeddings:
         try:
             emb = eval_retrieval(EmbeddingRetriever)
+            hyb = eval_retrieval(HybridRetriever)
+            sweep = [(w, eval_retrieval(_hybrid_with(w))) for w in (0.3, 0.4, 0.5, 0.6, 0.7, 0.8)]
         except Exception as err:  # model not downloadable offline
             emb_error = f"{type(err).__name__}: {err}"
     matching = eval_matching()
@@ -324,8 +370,13 @@ def main(argv=None):
         "",
     ]
     ret_rows = [[tfidf_name, pct(r["hit1"]), pct(r["hit3"]), f"{r['mrr']:.2f}", pct(r["recall6"])]
-                for tfidf_name, r in [(TfidfRetriever.name, tfidf)] + ([(EmbeddingRetriever.name, emb)] if emb else [])]
+                for tfidf_name, r in [(TfidfRetriever.name, tfidf), (BM25Retriever.name, bm25)]
+                + ([(EmbeddingRetriever.name, emb), (HybridRetriever.name, hyb)] if emb else [])]
     lines.append(md_table(["Retriever", "Hit@1", "Hit@3", "MRR", f"Recall@{TOP_K}"], ret_rows))
+    if sweep:
+        lines += ["", "Sensitivity of the hybrid to the dense weight w (production default 0.6, chosen before this sweep):", "",
+                  md_table(["w", "Hit@1", "Hit@3", "MRR", f"Recall@{TOP_K}"],
+                           [[w, pct(r["hit1"]), pct(r["hit3"]), f"{r['mrr']:.2f}", pct(r["recall6"])] for w, r in sweep])]
     if emb_error:
         lines += ["", f"_MiniLM retriever not run: the model could not be loaded ({emb_error[:160]}). "
                       "Run this script where the model can download (or is cached) to fill in that row._"]

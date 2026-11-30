@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { tenantScope } = require("./plugins/tenantScope");
 const { computeAppealDeadline, DEFAULT_APPEAL_WINDOW_DAYS } = require("../utils/deadline");
 const { computePriority } = require("../utils/priority");
 
@@ -19,7 +20,7 @@ const STATUSES = [
 
 const ClaimSchema = new mongoose.Schema(
   {
-    claimId: { type: String, required: true, unique: true },
+    claimId: { type: String, required: true },
     patientId: { type: String },
     patientName: { type: String },
     payer: { type: String, required: true },
@@ -62,5 +63,9 @@ ClaimSchema.pre("save", function deriveDeadlineAndPriority() {
 });
 
 ClaimSchema.statics.STATUSES = STATUSES;
+
+ClaimSchema.plugin(tenantScope);
+// Claim IDs come from each hospital's own billing system, so they are unique per hospital.
+ClaimSchema.index({ organization: 1, claimId: 1 }, { unique: true });
 
 module.exports = mongoose.model("Claim", ClaimSchema);

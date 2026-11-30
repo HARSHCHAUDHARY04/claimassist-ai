@@ -1,0 +1,7 @@
+Claim ID,Patient ID,Patient Name,Insurer,Procedure,Procedure Code,Diagnosis Code,Rejection Code,Rejection Reason,Amount,Date of Admission,Rejection Date,Hospital
+CLM-2026-311,PT-31101,Deepak Nair (Synthetic),Hridaya Health Insurance Co. Ltd.,Coronary Angioplasty (PTCA),PKG CAR-0501,I25.10,MED-NEC,Angioplasty not medically necessary,"2,95,000",11/10/2026,21/10/2026,Sreenidhi Heart Centre
+CLM-2026-312,PT-31102,Sunil Patwardhan (Synthetic),Sthira General Insurance Ltd.,Total Knee Replacement (Left),PKG ORT-0710,M17.12,MED-NEC,Conservative treatment not established,"2,45,000",05/10/2026,15/10/2026,Vishranti Joint Care Hospital
+CLM-2026-313,PT-31103,Rekha Tiwari (Synthetic),Matrika Health Insurance Ltd.,Emergency Caesarean Section (LSCS),PKG OBG-0303,O68,LATE-INTIMATION,Insurer intimated after 24 hours,"1,05,000",20/09/2026,01/10/2026,Anandi Mother and Child Hospital
+CLM-2026-314,PT-31104,Gopal Krishnan (Synthetic),Hridaya Health Insurance Co. Ltd.,Coronary Angioplasty (PTCA),PKG CAR-0501,I25.10,PED-NONDISCLOSURE,Non-disclosure of diabetes,"3,10,000",28/09/2026,09/10/2026,Sreenidhi Heart Centre
+CLM-2026-315,PT-31105,Meena Kulkarni (Synthetic),Sthira General Insurance Ltd.,Total Knee Replacement (Right),PKG ORT-0710,M17.11,DOCS-INCOMPLETE,X-ray report not submitted,"2,55,000",14/10/2026,24/10/2026,Vishranti Joint Care Hospital
+,PT-31106,Missing ID Row (Synthetic),Matrika Health Insurance Ltd.,Normal Delivery,PKG OBG-0101,O80,DOCS-INCOMPLETE,Row without a claim ID - skipped on purpose,"35,000",01/10/2026,10/10/2026,Anandi Mother and Child Hospital

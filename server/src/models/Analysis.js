@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { tenantScope } = require("./plugins/tenantScope");
 
 // Stores the full result of running "Analyze Claim": denial info, retrieved
 // policy sections, extracted requirements, matched evidence, and the
@@ -6,7 +7,7 @@ const mongoose = require("mongoose");
 // "AI Analysis" tab and the appeal generator need.
 const AnalysisSchema = new mongoose.Schema(
   {
-    claimId: { type: String, required: true, unique: true, index: true },
+    claimId: { type: String, required: true, index: true },
     denialInfo: { type: mongoose.Schema.Types.Mixed },
     clinicalEvidence: { type: mongoose.Schema.Types.Mixed },
     policySections: { type: [mongoose.Schema.Types.Mixed], default: [] },
@@ -19,5 +20,8 @@ const AnalysisSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+AnalysisSchema.plugin(tenantScope);
+AnalysisSchema.index({ organization: 1, claimId: 1 }, { unique: true });
 
 module.exports = mongoose.model("Analysis", AnalysisSchema);

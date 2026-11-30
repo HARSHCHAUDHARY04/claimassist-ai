@@ -5,6 +5,7 @@ const Patient = require("../models/Patient");
 const Policy = require("../models/Policy");
 const ClinicalDocument = require("../models/ClinicalDocument");
 const asyncHandler = require("../utils/asyncHandler");
+const { demoPolicyId } = require("../utils/policyOwnership");
 const ai = require("../services/aiServiceClient");
 const { logAudit } = require("../middleware/auditLogger");
 const { deadlineStatus } = require("../utils/deadline");
@@ -57,6 +58,18 @@ function pick(source, fields) {
 
 const createClaim = asyncHandler(async (req, res) => {
   const payload = pick(req.body, CLAIM_CREATE_FIELDS);
+  // sourceFile names an upload in UPLOAD_DIR; only a bare file name is accepted.
+  if (payload.sourceFile !== undefined
+      && (typeof payload.sourceFile !== "string" || payload.sourceFile !== path.basename(payload.sourceFile))) {
+    delete payload.sourceFile;
+  }
+  if (payload.amount !== undefined && payload.amount !== "") {
+    const amount = Number(String(payload.amount).replace(/[₹,\s]/g, ""));
+    if (!Number.isFinite(amount) || amount < 0) {
+      return res.status(422).json({ success: false, error: "Amount must be a number in rupees." });
+    }
+    payload.amount = amount;
+  }
   if (!payload.claimId || !payload.payer || !payload.procedure) {
     return res.status(422).json({ success: false, error: "claimId, insurer (payer), and procedure are required." });
   }
@@ -77,10 +90,13 @@ const uploadClaim = asyncHandler(async (req, res) => {
   const fileType = extFileType(req.file.originalname);
   const parsed = await ai.parseClaim({ filePath: req.file.path, fileType });
 
-  if (!parsed.claimId) {
+  // Nothing is saved until a person has checked the fields when the claim ID
+  // is missing or OCR read something it commonly gets wrong (e.g. the ₹ sign).
+  // The Claims page then shows a review form and creates the claim via POST /claims.
+  if (!parsed.claimId || parsed.needsReview) {
     return res.status(200).json({
       success: true,
-      data: { parsed, requiresManualCorrection: true, sourceFile: req.file.filename },
+      data: { parsed, warnings: parsed.warnings || [], requiresManualCorrection: true, sourceFile: req.file.filename },
     });
   }
 
@@ -288,7 +304,7 @@ async function loadDemoBundle(bundlePath, req) {
     { upsert: true, new: true }
   );
 
-  const policyId = `POL-${bundle.claim.claimId}`;
+  const policyId = await demoPolicyId(bundle.claim.claimId, req.user?.organization);
   const policyText = fs.readFileSync(path.join(DEMO_DIR, "policies", bundle.policy.sourceFile), "utf-8");
   const indexResult = await ai.indexPolicy({
     policyId,
@@ -385,7 +401,7 @@ const exportClaimsCSV = asyncHandler(async (req, res) => {
     return `"${str}"`;
   };
 
-  const headers = ["Claim ID", "Patient ID", "Patient Name", "Payer", "Procedure", "Denial Code", "Amount", "Status", "Appeal Score", "Priority ($)", "Date of Service", "Denial Date", "Appeal Deadline", "Created At"];
+  const headers = ["Claim ID", "Patient ID", "Patient Name", "Payer", "Procedure", "Denial Code", "Amount", "Status", "Appeal Score", "Priority (INR)", "Date of Service", "Denial Date", "Appeal Deadline", "Created At"];
   const rows = claims.map((c) => [
     escapeCSV(c.claimId),
     escapeCSV(c.patientId || ""),

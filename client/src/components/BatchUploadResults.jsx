@@ -12,7 +12,7 @@ const RESOLUTION_LABEL = {
 
 // Triage view after a batch upload: new claims ranked by estimated
 // recoverable dollars (denial-code overturn likelihood x amount).
-export default function BatchUploadResults({ result, onOpenClaim, onClose }) {
+export default function BatchUploadResults({ result, onOpenClaim, onClose, onAnalyzeAll, analyzing }) {
   const { created, skipped, totalRows } = result;
   return (
     <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="card mb-6 overflow-hidden">
@@ -25,9 +25,16 @@ export default function BatchUploadResults({ result, onOpenClaim, onClose }) {
             {created.length} of {totalRows} rows imported, ranked by estimated recoverable amount. Start at the top.
           </p>
         </div>
-        <button onClick={onClose} className="p-1.5 rounded-md text-ink-500 dark:text-slate-400 hover:bg-surface-muted dark:hover:bg-slate-800" aria-label="Close batch results">
-          <X size={15} />
-        </button>
+        <div className="flex items-center gap-1">
+          {onAnalyzeAll && (
+            <button onClick={onAnalyzeAll} disabled={analyzing} className="btn-secondary text-xs h-8 px-2">
+              Analyze all {created.length}
+            </button>
+          )}
+          <button onClick={onClose} className="p-1.5 rounded-md text-ink-500 dark:text-slate-400 hover:bg-surface-muted dark:hover:bg-slate-800" aria-label="Close batch results">
+            <X size={15} />
+          </button>
+        </div>
       </div>
 
       {created.length > 0 && (

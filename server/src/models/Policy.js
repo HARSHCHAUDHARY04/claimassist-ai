@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { tenantScope } = require("./plugins/tenantScope");
 
 const PolicySchema = new mongoose.Schema(
   {
@@ -13,5 +14,7 @@ const PolicySchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+PolicySchema.plugin(tenantScope);
 
 module.exports = mongoose.model("Policy", PolicySchema);

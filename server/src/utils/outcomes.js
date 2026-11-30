@@ -22,7 +22,43 @@ function groupBy(rows, keyFn) {
   return [...groups.values()].map((g) => ({ ...g, winRate: rate(g.wins, g.decided) }));
 }
 
-// rows: [{ outcome, recoveredAmount, amount, denialCode, payer, classification }]
+function pearson(xs, ys) {
+  const n = xs.length;
+  if (n < 3) return null;
+  const mx = xs.reduce((a, b) => a + b, 0) / n;
+  const my = ys.reduce((a, b) => a + b, 0) / n;
+  let sxy = 0, sxx = 0, syy = 0;
+  for (let i = 0; i < n; i += 1) {
+    sxy += (xs[i] - mx) * (ys[i] - my);
+    sxx += (xs[i] - mx) ** 2;
+    syy += (ys[i] - my) ** 2;
+  }
+  if (!sxx || !syy) return null;
+  return Math.round((sxy / Math.sqrt(sxx * syy)) * 100) / 100;
+}
+
+// Does the pre-submission appealability score track what insurers actually paid?
+// One point per decided, scored appeal: x = score, y = % of the claimed amount recovered.
+function scoreVsOutcome(decided) {
+  const points = decided
+    .filter((r) => Number.isFinite(Number(r.score)) && Number(r.amount) > 0)
+    .map((r) => ({
+      claimId: r.claimId,
+      score: Number(r.score),
+      recoveredPct: Math.round(((Number(r.recoveredAmount) || 0) / Number(r.amount)) * 1000) / 10,
+      outcome: r.outcome,
+      win: WINS.has(r.outcome) ? 1 : 0,
+    }));
+  return {
+    points,
+    n: points.length,
+    // Pearson r of score with win/loss (point-biserial) and with % recovered; null below 3 points.
+    winCorrelation: pearson(points.map((p) => p.score), points.map((p) => p.win)),
+    recoveryCorrelation: pearson(points.map((p) => p.score), points.map((p) => p.recoveredPct)),
+  };
+}
+
+// rows: [{ outcome, recoveredAmount, amount, denialCode, payer, classification, score, claimId }]
 function summarizeOutcomes(rows = []) {
   const pending = rows.filter((r) => r.outcome === "PENDING").length;
   const decided = rows.filter((r) => DECIDED.has(r.outcome));
@@ -52,7 +88,8 @@ function summarizeOutcomes(rows = []) {
     byDenialCode,
     byPayer,
     byClassification,
+    scoreVsOutcome: scoreVsOutcome(decided),
   };
 }
 
-module.exports = { summarizeOutcomes };
+module.exports = { summarizeOutcomes, pearson };

@@ -4,6 +4,7 @@ require("dotenv").config();
 const bcrypt = require("bcryptjs");
 const connectDB = require("../src/config/db");
 const User = require("../src/models/User");
+const Organization = require("../src/models/Organization");
 
 async function seed() {
   await connectDB();
@@ -13,6 +14,9 @@ async function seed() {
     { name: "Jordan Lee", email: "reviewer@claimassist.demo", password: "Demo1234!", role: "reviewer" },
   ];
 
+  // Demo accounts belong to the default hospital.
+  const org = await Organization.getDefault();
+
   for (const acc of accounts) {
     const existing = await User.findOne({ email: acc.email });
     if (existing) {
@@ -20,7 +24,7 @@ async function seed() {
       continue;
     }
     const passwordHash = await bcrypt.hash(acc.password, 10);
-    await User.create({ name: acc.name, email: acc.email, passwordHash, role: acc.role });
+    await User.create({ name: acc.name, email: acc.email, passwordHash, role: acc.role, organization: org._id });
     console.log(`[seed] Created ${acc.role} account: ${acc.email} / ${acc.password}`);
   }
 

@@ -1,56 +1,94 @@
 name: ClaimAssist AI CI Pipeline
 
+# Runtimes here match what ships: node:20-alpine (server, client build)
+# and python:3.10-slim (AI service). Keep them in step with the Dockerfiles.
 on:
   push:
     branches: [ main ]
   pull_request:
     branches: [ main ]
 
+env:
+  NODE_VERSION: "20.19"
+  PYTHON_VERSION: "3.10"
+
 jobs:
-  test-server:
-    name: Test Node Backend
+  server:
+    name: Node backend – lint & test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 18
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: server/package-lock.json
       - name: Install dependencies
-        run: cd server && npm ci || npm install
-      - name: Run server tests
-        run: cd server && npx vitest run --passWithNoTests
+        run: npm ci
+        working-directory: server
+      - name: Lint
+        run: npm run lint
+        working-directory: server
+      - name: Test
+        run: npm test
+        working-directory: server
         env:
           JWT_SECRET: ci-test-jwt-secret-key-1234567890
           MONGO_URI: mongodb://127.0.0.1:27017/claimassist_test
 
-  test-client:
-    name: Test React Frontend
+  client:
+    name: React frontend – lint, test & build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 18
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: client/package-lock.json
       - name: Install dependencies
-        run: cd client && npm ci || npm install
-      - name: Build frontend
-        run: cd client && npm run build
+        run: npm ci
+        working-directory: client
+      - name: Lint
+        run: npm run lint
+        working-directory: client
+      - name: Test
+        run: npm test
+        working-directory: client
+      - name: Build
+        run: npm run build
+        working-directory: client
 
-  test-ai-service:
-    name: Test Python AI Service
+  ai-service:
+    name: Python AI service – test & accuracy floors
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
           cache-dependency-path: ai-service/requirements.txt
+      - name: Install Tesseract (OCR tests)
+        run: sudo apt-get update && sudo apt-get install -y tesseract-ocr
       - name: Install dependencies
-        run: cd ai-service && pip install -r requirements.txt
-      - name: Run pytest
-        run: cd ai-service && python -m pytest tests/
+        run: pip install -r requirements.txt pytest
+        working-directory: ai-service
+      - name: Test (includes evaluation regression floors)
+        run: python -m pytest -q
+        working-directory: ai-service
+        env:
+          LLM_PROVIDER: mock
+          RETRIEVAL_MODE: keyword
+
+  docker:
+    name: Docker images build
+    runs-on: ubuntu-latest
+    needs: [server, client, ai-service]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build images
+        run: |
+          docker build -t claimassist-ai-service ./ai-service
+          docker build -t claimassist-server ./server
+          docker build -t claimassist-client ./client

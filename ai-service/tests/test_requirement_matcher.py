@@ -1,4 +1,3 @@
-import pytest
 from app.services.requirement_matcher import (
     match_requirement,
     match_all_requirements,

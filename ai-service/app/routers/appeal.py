@@ -3,9 +3,10 @@ import logging
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
-from app.models.schemas import GenerateAppealRequest, GeneratePacketRequest
+from app.models.schemas import GenerateAppealRequest, GeneratePacketRequest, TranslateAppealRequest, OmbudsmanComplaintRequest
 from app.generation.appeal_generator import build_appeal_draft
 from app.generation.pdf_generator import generate_appeal_packet_pdf
+from app.generation.escalation import build_hindi_appeal, build_ombudsman_complaint
 
 logger = logging.getLogger("claimassist.router.appeal")
 router = APIRouter()
@@ -23,6 +24,29 @@ def generate_appeal(req: GenerateAppealRequest):
     except Exception as exc:
         logger.exception("generate_appeal failed")
         raise HTTPException(status_code=500, detail=f"Appeal generation failed: {exc}")
+
+
+@router.post("/translate-appeal")
+def translate_appeal(req: TranslateAppealRequest):
+    if req.language != "hi":
+        raise HTTPException(status_code=422, detail="Only Hindi ('hi') is supported at present.")
+    try:
+        result = build_hindi_appeal(req.claim, req.denialInfo, req.policySections, req.matchedRequirements, req.appealability)
+        return {"success": True, "data": result}
+    except Exception as exc:
+        logger.exception("translate_appeal failed")
+        raise HTTPException(status_code=500, detail=f"Hindi letter generation failed: {exc}")
+
+
+@router.post("/ombudsman-complaint")
+def ombudsman_complaint(req: OmbudsmanComplaintRequest):
+    try:
+        result = build_ombudsman_complaint(req.claim, req.denialInfo, req.policySections, req.matchedRequirements,
+                                           req.appealability, req.grievance)
+        return {"success": True, "data": result}
+    except Exception as exc:
+        logger.exception("ombudsman_complaint failed")
+        raise HTTPException(status_code=500, detail=f"Ombudsman complaint generation failed: {exc}")
 
 
 @router.post("/generate-packet")

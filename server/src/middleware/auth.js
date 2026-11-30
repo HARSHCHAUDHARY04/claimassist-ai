@@ -1,5 +1,7 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+const Organization = require("../models/Organization");
+const { runWithOrganization } = require("../utils/tenantContext");
 
 // Verifies the JWT, then loads the user from the database so that a role
 // change or account deletion takes effect on the next request instead of
@@ -20,12 +22,20 @@ async function requireAuth(req, res, next) {
   }
 
   try {
-    const user = await User.findById(payload.id).select("name email role").lean();
+    const user = await User.findById(payload.id).select("name email role organization").lean();
     if (!user) {
       return res.status(401).json({ success: false, error: "This account no longer exists." });
     }
-    req.user = { id: String(user._id), name: user.name, email: user.email, role: user.role };
-    next();
+    // Accounts created before multi-hospital support join the default hospital.
+    let organization = user.organization;
+    if (!organization) {
+      organization = (await Organization.getDefault())._id;
+      await User.updateOne({ _id: user._id, organization: null }, { organization });
+    }
+    req.user = {
+      id: String(user._id), name: user.name, email: user.email, role: user.role, organization: String(organization),
+    };
+    runWithOrganization(req.user.organization, () => next());
   } catch (err) {
     next(err);
   }

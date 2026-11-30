@@ -2,6 +2,7 @@ import React from "react";
 import {
   BarChart, Bar, LineChart, Line, PieChart, Pie, Cell, Label,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
+  ScatterChart, Scatter, ZAxis,
 } from "recharts";
 import { useIsDarkMode } from "../../hooks/useIsDarkMode";
 import { formatINR, formatINRCompact } from "../../utils/format";
@@ -189,6 +190,44 @@ export function WinRateChart({ data, labelKey = "key" }) {
         />
         <Bar dataKey="winRate" fill="#16a34a" radius={[4, 4, 0, 0]} maxBarSize={48} />
       </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+const OUTCOME_COLORS = { WON: "#16a34a", PARTIAL: "#d97706", LOST: "#dc2626" };
+const OUTCOME_NAMES = { WON: "Won", PARTIAL: "Partly won", LOST: "Rejection upheld" };
+
+/** Appealability score (x) against % of the claimed amount the insurer paid (y), one dot per decided appeal. */
+export function ScoreOutcomeChart({ points = [] }) {
+  const theme = useChartTheme();
+  const groups = ["WON", "PARTIAL", "LOST"].map((o) => ({ outcome: o, data: points.filter((p) => p.outcome === o) }));
+  return (
+    <ResponsiveContainer width="100%" height="100%">
+      <ScatterChart margin={{ top: 8, right: 16, bottom: 18, left: 0 }}>
+        <CartesianGrid strokeDasharray="3 3" stroke={theme.grid} />
+        <XAxis type="number" dataKey="score" name="Score" domain={[0, 100]} ticks={[0, 20, 40, 60, 80, 100]}
+          tick={{ fontSize: 11, fill: theme.tick }} stroke={theme.axisLine}
+          label={{ value: "Appealability score", position: "insideBottom", offset: -10, fontSize: 11, fill: theme.tick }} />
+        <YAxis type="number" dataKey="recoveredPct" name="Recovered" domain={[0, 100]} tickFormatter={(v) => `${v}%`}
+          tick={{ fontSize: 11, fill: theme.tick }} stroke={theme.axisLine} />
+        <ZAxis range={[90, 90]} />
+        <Tooltip
+          cursor={{ strokeDasharray: "3 3" }}
+          content={({ active, payload }) =>
+            active && payload?.length ? (
+              <div className="rounded-lg border border-surface-border dark:border-slate-700 bg-white dark:bg-slate-800 shadow-lg px-3 py-2 text-xs">
+                <p className="font-medium text-ink-900 dark:text-white mb-1">{payload[0].payload.claimId}</p>
+                <p className="text-ink-700 dark:text-slate-300">Score {payload[0].payload.score} · {OUTCOME_NAMES[payload[0].payload.outcome]}</p>
+                <p className="text-ink-500 dark:text-slate-400">{payload[0].payload.recoveredPct}% of the claim recovered</p>
+              </div>
+            ) : null
+          }
+        />
+        <Legend verticalAlign="top" height={24} iconSize={9} wrapperStyle={{ fontSize: 11 }} />
+        {groups.map((g) => (
+          <Scatter key={g.outcome} name={OUTCOME_NAMES[g.outcome]} data={g.data} fill={OUTCOME_COLORS[g.outcome]} />
+        ))}
+      </ScatterChart>
     </ResponsiveContainer>
   );
 }

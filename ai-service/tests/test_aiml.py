@@ -1,4 +1,3 @@
-import pytest
 from app.services.claim_parser import parse_claim_text
 from app.services.document_processor import extract_text_from_txt
 

@@ -23,7 +23,15 @@ async function getUpcomingDeadlines(now = new Date()) {
 async function getOutcomeSummary() {
   const rows = await Appeal.aggregate([
     { $match: { outcome: { $in: ["PENDING", "WON", "PARTIAL", "LOST"] } } },
-    { $lookup: { from: "claims", localField: "claimId", foreignField: "claimId", as: "claim" } },
+    // Join on claim ID *and* hospital: two hospitals may use the same claim ID.
+    {
+      $lookup: {
+        from: "claims",
+        let: { cid: "$claimId", org: "$organization" },
+        pipeline: [{ $match: { $expr: { $and: [{ $eq: ["$claimId", "$$cid"] }, { $eq: ["$organization", "$$org"] }] } } }],
+        as: "claim",
+      },
+    },
     { $unwind: { path: "$claim", preserveNullAndEmptyArrays: true } },
     {
       $project: {
@@ -34,6 +42,8 @@ async function getOutcomeSummary() {
         denialCode: "$claim.denialCode",
         payer: "$claim.payer",
         classification: "$claim.appealabilityClassification",
+        score: "$claim.appealabilityScore",
+        claimId: 1,
       },
     },
   ]);
@@ -162,7 +172,7 @@ const exportStatsCSV = asyncHandler(async (req, res) => {
     `Appeals Generated,${appealsGenerated}`,
     `Appeals Approved,${appealsApproved}`,
     `Appeals Pending Review,${appealsPending}`,
-    `Potential Recovery ($),${potentialRecovery.toFixed(2)}`,
+    `Potential Recovery (INR),${potentialRecovery.toFixed(2)}`,
     "",
     "Denial Code,Occurrences",
     ...denialCodeDistribution.map((d) => `"${d._id}",${d.count}`),
@@ -174,7 +184,8 @@ const exportStatsCSV = asyncHandler(async (req, res) => {
     `Lost,${outcomes.lost}`,
     `Awaiting Payer,${outcomes.pending}`,
     `Win Rate (%),${outcomes.winRate ?? ""}`,
-    `Total Recovered ($),${outcomes.totalRecovered.toFixed(2)}`,
+    `Total Recovered (INR),${outcomes.totalRecovered.toFixed(2)}`,
+    `Score vs win correlation (r),${outcomes.scoreVsOutcome.winCorrelation ?? ""}`,
     "",
     "Denial Code,Decided,Wins,Win Rate (%)",
     ...outcomes.byDenialCode.map((g) => `"${g.key}",${g.decided},${g.wins},${g.winRate ?? ""}`),

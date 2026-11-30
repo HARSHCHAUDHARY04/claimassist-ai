@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { tenantScope } = require("./plugins/tenantScope");
 
 // Individual requirement<->evidence match rows, denormalized from Analysis
 // for querying/filtering (e.g. "show all NOT_FOUND items across claims").
@@ -14,5 +15,7 @@ const EvidenceSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+EvidenceSchema.plugin(tenantScope);
 
 module.exports = mongoose.model("Evidence", EvidenceSchema);

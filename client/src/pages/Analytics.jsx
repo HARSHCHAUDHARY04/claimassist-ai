@@ -3,8 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import DashboardLayout from "../layouts/DashboardLayout";
 import StatCard from "../components/StatCard";
+import TimeStudyPanel from "../components/TimeStudyPanel";
 import { SkeletonStatCard, SkeletonCard } from "../components/Skeletons";
-import { ChartCard, DenialCodeDistributionChart, RecoveryByMonthChart, AppealsOverTimeChart, ClaimsByStatusChart, WinRateChart } from "../components/charts/ChartComponents";
+import { ChartCard, DenialCodeDistributionChart, RecoveryByMonthChart, AppealsOverTimeChart, ClaimsByStatusChart, WinRateChart, ScoreOutcomeChart } from "../components/charts/ChartComponents";
 import api, { errorMessage } from "../services/api";
 import { useToast } from "../context/ToastContext";
 import { IndianRupee, TrendingUp, FileCheck2, CheckCircle2, Download, Loader2, Trophy, BadgeIndianRupee, Hourglass, Target } from "lucide-react";
@@ -80,6 +81,7 @@ export default function Analytics() {
       </div>
 
       <OutcomeSection outcomes={stats.outcomes} onViewAppeals={() => navigate("/appeals")} />
+      <TimeStudyPanel />
 
       <div className="grid lg:grid-cols-2 gap-5">
         {[
@@ -144,6 +146,11 @@ function OutcomeSection({ outcomes, onViewAppeals }) {
           <ChartCard title="Win Rate by Appealability" sub="Does the pre-submission score predict outcomes?">
             <WinRateChart data={outcomes.byClassification} />
           </ChartCard>
+          <div className="lg:col-span-2">
+            <ChartCard title="Score vs. Amount Recovered" sub={scoreSubtitle(outcomes.scoreVsOutcome)}>
+              <ScoreOutcomeChart points={outcomes.scoreVsOutcome?.points} />
+            </ChartCard>
+          </div>
         </div>
       ) : (
         <div className="card p-6 text-center text-sm text-ink-400 dark:text-slate-400">
@@ -152,6 +159,14 @@ function OutcomeSection({ outcomes, onViewAppeals }) {
       )}
     </section>
   );
+}
+
+function scoreSubtitle(s) {
+  if (!s || !s.n) return "One dot per decided appeal";
+  const r = s.recoveryCorrelation;
+  if (r == null) return `${s.n} decided appeal${s.n === 1 ? "" : "s"} — correlation needs at least 3 with varied results`;
+  const strength = Math.abs(r) >= 0.7 ? "strong" : Math.abs(r) >= 0.4 ? "moderate" : "weak";
+  return `${s.n} decided appeals · Pearson r = ${r} (${strength} ${r >= 0 ? "positive" : "negative"}) between score and % recovered. A higher score is not a promise of approval.`;
 }
 
 function Empty() {

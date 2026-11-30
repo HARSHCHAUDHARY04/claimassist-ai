@@ -28,6 +28,21 @@ IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".tif", ".tiff")
 MIN_TEXT_CHARS_PER_PAGE = 40
 
 
+class OCRText(str):
+    """Text that came (wholly or partly) from OCR. Behaves exactly like str;
+    `.ocr` lets callers that care (the claim parser) ask for a human check of
+    fields OCR commonly misreads, such as the ₹ sign."""
+
+    def __new__(cls, value, ocr=True):
+        obj = super().__new__(cls, value)
+        obj.ocr = ocr
+        return obj
+
+
+def used_ocr(text) -> bool:
+    return bool(getattr(text, "ocr", False))
+
+
 def ocr_available() -> bool:
     """True if pytesseract and the Tesseract binary are both installed."""
     try:
@@ -75,7 +90,7 @@ def extract_text_from_image(file_path: str) -> str:
     full_text = "\n\n".join(pages_text)
     if not re.sub(r"---\s*PAGE\s*\d+\s*---", "", full_text).strip():
         raise DocumentProcessingError("OCR found no readable text in the image.")
-    return full_text
+    return OCRText(full_text)
 
 
 def extract_text_from_pdf(file_path: str) -> str:
@@ -97,7 +112,7 @@ def extract_text_from_pdf(file_path: str) -> str:
     if doc.page_count == 0:
         raise DocumentProcessingError("PDF contains no pages (empty document).")
 
-    pages_text = []
+    pages_text, ocr_pages = [], []
     for i, page in enumerate(doc, start=1):
         text = page.get_text("text").strip()
 
@@ -107,6 +122,7 @@ def extract_text_from_pdf(file_path: str) -> str:
             ocr_text = _perform_ocr_on_page(page)
             if len(ocr_text) > len(text):
                 text = ocr_text
+                ocr_pages.append(i)
 
         pages_text.append(f"--- PAGE {i} ---\n{text}")
     doc.close()
@@ -117,7 +133,7 @@ def extract_text_from_pdf(file_path: str) -> str:
             "Text extraction produced no content. The PDF may be scanned/image-only "
             "and Tesseract OCR is not installed on the system."
         )
-    return full_text
+    return OCRText(full_text, bool(ocr_pages)) if ocr_pages else full_text
 
 
 def extract_text_from_txt(file_path: str) -> str:
@@ -139,3 +155,30 @@ def extract_text(file_path: str, content_type: Optional[str] = None) -> str:
     if ext in IMAGE_EXTENSIONS or (content_type and content_type.startswith("image/")):
         return extract_text_from_image(file_path)
     raise DocumentProcessingError(f"Unsupported file type: {ext or content_type}")
+
+
+_PAGE_MARK = re.compile(r"---\s*PAGE\s*(\d+)\s*---", re.IGNORECASE)
+
+
+def combine_documents(texts):
+    """Join several extracted documents into one text with continuous page
+    numbers, so page references stay unique: if document 1 has 2 pages,
+    document 2's first page becomes page 3. Returns (text, page_map) where
+    page_map lists each document's first and last page in the combined text."""
+    out, page_map, next_page = [], [], 1
+    for index, text in enumerate(texts):
+        parts = _PAGE_MARK.split(text or "")
+        pages = []
+        if len(parts) == 1:
+            pages = [parts[0]]
+        else:
+            if parts[0].strip():
+                pages.append(parts[0])
+            pages += [parts[i + 1] if i + 1 < len(parts) else "" for i in range(1, len(parts), 2)]
+        pages = pages or [""]
+        first = next_page
+        for body in pages:
+            out.append(f"--- PAGE {next_page} ---\n{body.strip()}")
+            next_page += 1
+        page_map.append({"document": index, "firstPage": first, "lastPage": next_page - 1})
+    return "\n".join(out), page_map

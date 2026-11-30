@@ -170,7 +170,7 @@ const recordOutcome = asyncHandler(async (req, res) => {
     recoveredAmount = 0;
   }
   if (recoveredAmount !== null && (!Number.isFinite(recoveredAmount) || recoveredAmount < 0 || recoveredAmount > billed)) {
-    return res.status(422).json({ success: false, error: `Recovered amount must be between 0 and the billed $${billed}.` });
+    return res.status(422).json({ success: false, error: `Recovered amount must be between ₹0 and the billed ₹${billed.toLocaleString("en-IN")}.` });
   }
   if (outcome === "PARTIAL" && (recoveredAmount === 0 || recoveredAmount === billed)) {
     return res.status(422).json({ success: false, error: "A partial recovery must be more than ₹0 and less than the billed amount." });
@@ -283,6 +283,69 @@ const downloadPacket = asyncHandler(async (req, res) => {
   fileResponse.data.pipe(res);
 });
 
+// Loads the appeal with the claim and analysis its follow-on documents are built from.
+async function loadAppealContext(appealId) {
+  const appeal = await Appeal.findById(appealId);
+  if (!appeal) return { error: [404, "Appeal not found."] };
+  const [claim, analysis] = await Promise.all([
+    Claim.findOne({ claimId: appeal.claimId }),
+    Analysis.findOne({ claimId: appeal.claimId }),
+  ]);
+  if (!claim || !analysis) return { error: [422, "Missing claim or analysis data for this appeal."] };
+  const grounded = {
+    claim: claim.toObject(),
+    denialInfo: analysis.denialInfo,
+    policySections: analysis.policySections,
+    matchedRequirements: analysis.matchedRequirements,
+    appealability: analysis.appealability,
+  };
+  return { appeal, claim, grounded };
+}
+
+// Hindi copy of the grievance letter, built from the same verified evidence.
+const translateAppeal = asyncHandler(async (req, res) => {
+  const language = req.body?.language || "hi";
+  if (language !== "hi") return res.status(422).json({ success: false, error: "Only Hindi is supported at present." });
+  const ctx = await loadAppealContext(req.params.id);
+  if (ctx.error) return res.status(ctx.error[0]).json({ success: false, error: ctx.error[1] });
+
+  const result = await ai.translateAppeal({ ...ctx.grounded, language });
+  ctx.appeal.hindiContent = result.content;
+  ctx.appeal.hindiGeneratedAt = new Date();
+  await ctx.appeal.save();
+  await logAudit({ req, action: "APPEAL_TRANSLATED", resource: "Appeal", resourceId: ctx.appeal._id.toString(), details: { language } });
+  res.json({ success: true, data: { content: result.content, label: result.label, generatedAt: ctx.appeal.hindiGeneratedAt } });
+});
+
+// Complaint to the Insurance Ombudsman once the grievance has been submitted and
+// the insurer rejected it, paid only part, or did not reply within a month.
+const ombudsmanComplaint = asyncHandler(async (req, res) => {
+  const ctx = await loadAppealContext(req.params.id);
+  if (ctx.error) return res.status(ctx.error[0]).json({ success: false, error: ctx.error[1] });
+  const { appeal } = ctx;
+  if (appeal.status !== "APPROVED" || !appeal.submittedAt) {
+    return res.status(422).json({ success: false, error: "Submit the approved grievance to the insurer first; the Ombudsman is the next step." });
+  }
+
+  const result = await ai.ombudsmanComplaint({
+    ...ctx.grounded,
+    grievance: {
+      submittedAt: appeal.submittedAt,
+      outcome: appeal.outcome,
+      recoveredAmount: appeal.recoveredAmount,
+      outcomeRecordedAt: appeal.outcomeRecordedAt,
+      outcomeNotes: appeal.outcomeNotes,
+    },
+  });
+  appeal.ombudsmanContent = result.content;
+  appeal.ombudsmanEligibility = result.eligibility;
+  appeal.ombudsmanGeneratedAt = new Date();
+  await appeal.save();
+  await logAudit({ req, action: "OMBUDSMAN_COMPLAINT_GENERATED", resource: "Appeal", resourceId: appeal._id.toString(), details: { eligible: result.eligibility?.eligible } });
+  res.json({ success: true, data: { content: result.content, eligibility: result.eligibility, generatedAt: appeal.ombudsmanGeneratedAt } });
+});
+
 module.exports = {
+  translateAppeal, ombudsmanComplaint,
   generateAppeal, listAppeals, getAppeal, updateAppeal, approveAppeal, downloadPacket, restoreVersion, recordOutcome,
 };

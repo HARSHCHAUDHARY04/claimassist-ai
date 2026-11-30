@@ -40,6 +40,36 @@ FAILURE_KEYWORDS = [
     "discontinued due to lack of efficacy",
 ]
 RECOMMENDATION_PATTERN = r"(?:physician\s*)?recommends?\s+([^.\n]+)"
+# "Plan: total knee replacement advised." — a planned procedure, not a follow-up visit.
+PLAN_PATTERN = r"\b(?:plan|advice)\s*:\s*([^.\n]*?\b(?:advised|planned|scheduled)\b[^.\n]*)"
+
+# Investigation reports on file (imaging, cardiac and laboratory work-up).
+INVESTIGATION_PATTERNS = [
+    (r"\bMRI\b[^.\n]*", "MRI"),
+    (r"\b(?:CT|computed tomography)\s*(?:scan)?\b[^.\n]*", "CT scan"),
+    (r"\bx-?ray\b[^.\n]*", "X-ray"),
+    (r"\b(?:nerve conduction|NCV|EMG)\b[^.\n]*", "nerve conduction / EMG"),
+    (r"\b(?:ECG|EKG|electrocardiogram)\b[^.\n]*", "ECG"),
+    (r"\b(?:2D\s*)?echo(?:cardiogra(?:m|phy))?\b[^.\n]*", "echocardiography"),
+    (r"\b(?:coronary\s+)?angiogra(?:m|phy)\b[^.\n]*", "angiography"),
+    (r"\b(?:ultrasound|USG|sonography)\b[^.\n]*", "ultrasound"),
+    (r"\b(?:troponin|HbA1c|CBC|complete blood count|blood sugar|creatinine)\b[^.\n]*", "laboratory tests"),
+]
+PREAUTH_PATTERN = (r"(?:pre-?auth(?:ori[sz]ation)?|cashless\s+(?:approval|authori[sz]ation))[^.\n]{0,60}?"
+                   r"\b(?:reference|ref|no|number|id)\b\.?(?:\s*(?:no|number)\b\.?)?[\s:#-]*"
+                   r"([A-Z0-9][A-Z0-9/-]*\d[A-Z0-9/-]*)")
+EMERGENCY_PATTERN = r"(?:emergency\s+admission|admitted\s+(?:through|via|in)\s+(?:the\s+)?(?:emergency|casualty)|brought\s+to\s+(?:the\s+)?(?:emergency|casualty))"
+# "Insurer intimated by the hospital within 6 hours of admission", "TPA was
+# informed within 2 days". Captures the number and the unit.
+INTIMATION_PATTERN = (r"(?:insurer|insurance\s+company|TPA)\s+(?:was\s+)?(?:intimated|informed|notified)"
+                      r"[^.\n]{0,40}?within\s+(\d+)\s*(hours?|hrs?|days?)")
+ROOM_CATEGORY_PATTERN = r"\b(general ward|semi-?private(?:\s+room)?|twin[- ]sharing(?:\s+room)?|single\s+(?:private\s+)?(?:ac\s+)?room|private\s+room|deluxe\s+room|suite|ICU|intensive care unit)\b"
+ROOM_RENT_PATTERN = r"room\s+(?:rent|charges?|tariff)[^.\n]{0,30}?(?:Rs\.?|INR|₹)\s*([\d,]+)"
+# "a deluxe single room at Rs. 9,000 per day" / "ward at ₹1,500/day"
+ROOM_RATE_PATTERN = (r"\b(?:room|ward|suite)\b[^.\n]{0,25}?(?:Rs\.?|INR|₹)\s*([\d,]+)(?:/-)?\s*"
+                     r"(?:per\s+day|/\s*day|a\s+day|daily|per\s+night)")
+PED_DISCLOSED_PATTERN = r"(?:disclosed|declared)\s+(?:in|at|on)\s+(?:the\s+)?(?:proposal|enrol?ment|policy\s+application)[^.\n]*"
+FIRST_DIAGNOSED_PATTERN = r"(?:first|initially|newly)\s+diagnosed\s+(?:in|on|with)?\s*([^.\n]{3,60})"
 
 # Negation cues in the few words before a finding ("no weakness", "has not
 # failed", "denies numbness"). Checked only within the same sentence.
@@ -150,12 +180,13 @@ def extract_clinical_evidence(text: str) -> Dict[str, Any]:
 
     # Physician recommendation
     m, page = _find_with_source(RECOMMENDATION_PATTERN, pages)
+    if not m:
+        m, page = _find_with_source(PLAN_PATTERN, pages)
     if m:
         evidence["physician_recommendation"] = m.group(1).strip().rstrip(".")
         evidence["sources"]["physician_recommendation"] = page
 
-    if evidence["sources"].get("duration"):
-        evidence.setdefault("sources", {})
+    _extract_admin_evidence(text, pages, evidence)
 
     evidence["llmAssistedFields"] = []
     evidence["rejectedLLMQuotes"] = []
@@ -310,6 +341,62 @@ def _apply_quote(field: str, quote: str, page: int, evidence: Dict[str, Any]) ->
         return True
 
     return False
+
+
+def _extract_admin_evidence(text: str, pages: List[Dict[str, Any]], evidence: Dict[str, Any]) -> None:
+    """Investigations, pre-authorisation, room category and pre-existing-disease
+    disclosure — the evidence non-clinical rejection reasons turn on. These are
+    reported (and matched) but do not change extractionCompleteness, which
+    stays a measure of the clinical record."""
+    evidence["investigations"] = []
+    for pattern, label in INVESTIGATION_PATTERNS:
+        m, page = _first_affirmed(pattern, pages)
+        if m and label not in evidence["investigations"]:
+            evidence["investigations"].append(label)
+            evidence["sources"].setdefault("investigations", []).append(
+                {"label": label, "snippet": m.group(0).strip()[:160], "page": page})
+
+    evidence["pre_authorisation"] = None
+    m, page = _find_with_source(PREAUTH_PATTERN, pages)
+    if m:
+        evidence["pre_authorisation"] = m.group(1).strip().rstrip(".,")
+        evidence["sources"]["pre_authorisation"] = {"snippet": m.group(0).strip()[:160], "page": page}
+    evidence["emergency_admission"] = False
+    m, page = _first_affirmed(EMERGENCY_PATTERN, pages)
+    if m:
+        evidence["emergency_admission"] = True
+        evidence["sources"]["emergency_admission"] = {"snippet": m.group(0).strip(), "page": page}
+
+    evidence["intimation_hours"] = None
+    m, page = _first_affirmed(INTIMATION_PATTERN, pages)
+    if m:
+        n = int(m.group(1))
+        evidence["intimation_hours"] = n * 24 if m.group(2).lower().startswith("day") else n
+        evidence["sources"]["intimation_hours"] = {"snippet": m.group(0).strip(), "page": page}
+
+    evidence["room_category"] = None
+    evidence["room_rent_per_day"] = None
+    m, page = _find_with_source(ROOM_CATEGORY_PATTERN, pages)
+    if m:
+        evidence["room_category"] = m.group(1).strip().lower().replace("intensive care unit", "icu")
+        evidence["sources"]["room_category"] = {"snippet": m.group(0).strip(), "page": page}
+    m, page = _find_with_source(ROOM_RENT_PATTERN, pages)
+    if not m:
+        m, page = _find_with_source(ROOM_RATE_PATTERN, pages)
+    if m:
+        evidence["room_rent_per_day"] = int(m.group(1).replace(",", ""))
+        evidence["sources"]["room_rent_per_day"] = {"snippet": m.group(0).strip(), "page": page}
+
+    evidence["ped_disclosed"] = False
+    evidence["first_diagnosed"] = None
+    m, page = _first_affirmed(PED_DISCLOSED_PATTERN, pages)
+    if m:
+        evidence["ped_disclosed"] = True
+        evidence["sources"]["ped_disclosed"] = {"snippet": m.group(0).strip()[:160], "page": page}
+    m, page = _find_with_source(FIRST_DIAGNOSED_PATTERN, pages)
+    if m:
+        evidence["first_diagnosed"] = m.group(1).strip().rstrip(".,")
+        evidence["sources"]["first_diagnosed"] = {"snippet": m.group(0).strip()[:160], "page": page}
 
 
 def _page_of(pages: List[Dict[str, Any]], snippet: str):
