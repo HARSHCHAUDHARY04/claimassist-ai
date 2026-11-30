@@ -1,4 +1,3 @@
-import pytest
 from app.services.scoring import compute_appealability_score
 
 def test_compute_appealability_score_strong():

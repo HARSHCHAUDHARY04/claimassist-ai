@@ -3,9 +3,11 @@ const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const { OAuth2Client } = require("google-auth-library");
 const User = require("../models/User");
+const Organization = require("../models/Organization");
 const asyncHandler = require("../utils/asyncHandler");
 const { logAudit } = require("../middleware/auditLogger");
 const { sendMail } = require("../services/mailer");
+const { runWithOrganization } = require("../utils/tenantContext");
 
 const googleClient = new OAuth2Client(
   process.env.GOOGLE_CLIENT_ID,
@@ -24,8 +26,41 @@ function signToken(user) {
   );
 }
 
+// Which hospital a new account joins:
+//   - inviteCode: join that hospital as a reviewer (an admin there promotes);
+//   - organizationName: create a new hospital and become its first admin
+//     (only when ALLOW_ORGANIZATION_SIGNUP is not "false");
+//   - neither: join the default hospital as a reviewer (single-hospital installs).
+async function resolveSignupOrganization({ inviteCode, organizationName }) {
+  if (inviteCode) {
+    const org = await Organization.findOne({ inviteCode: String(inviteCode).trim().toUpperCase() });
+    if (!org) return { error: [422, "That invite code is not valid. Ask your hospital's admin for a new one."] };
+    return { org, role: "reviewer" };
+  }
+  const wanted = typeof organizationName === "string" ? organizationName.trim() : "";
+  if (wanted) {
+    if (process.env.ALLOW_ORGANIZATION_SIGNUP === "false") {
+      return { error: [403, "New hospitals cannot be created on this install. Ask for an invite code."] };
+    }
+    if (wanted.length > 120) return { error: [422, "Hospital name must be at most 120 characters."] };
+    const base = Organization.slugify(wanted);
+    let slug = base;
+    for (let i = 2; await Organization.exists({ slug }); i += 1) slug = `${base}-${i}`;
+    const org = await Organization.create({ name: wanted, slug, inviteCode: Organization.newInviteCode() });
+    return { org, role: "admin", created: true };
+  }
+  return { org: await Organization.getDefault(), role: "reviewer" };
+}
+
+function publicUser(user, org) {
+  return {
+    id: user._id, name: user.name, email: user.email, role: user.role, avatar: user.avatar,
+    organization: org ? { id: org._id, name: org.name } : undefined,
+  };
+}
+
 const register = asyncHandler(async (req, res) => {
-  const { name, email, password } = req.body;
+  const { name, email, password, inviteCode, organizationName } = req.body;
   if (!name || !email || !password) {
     return res.status(422).json({ success: false, error: "Name, email, and password are required." });
   }
@@ -36,21 +71,31 @@ const register = asyncHandler(async (req, res) => {
   if (password.length < 8) {
     return res.status(422).json({ success: false, error: "Password must be at least 8 characters long." });
   }
+  const placement = await resolveSignupOrganization({ inviteCode, organizationName });
+  if (placement.error) {
+    return res.status(placement.error[0]).json({ success: false, error: placement.error[1] });
+  }
+  const { org, role } = placement;
   const passwordHash = await bcrypt.hash(password, 10);
-  // Self-registration never grants admin: new accounts start as reviewers and
-  // an existing admin promotes them from User Management.
+  // Joining an existing hospital never grants admin: new accounts start as
+  // reviewers and an admin there promotes them from User Management. Only the
+  // person who creates a new hospital becomes its admin.
   const user = await User.create({
     name,
     email: email.toLowerCase(),
     passwordHash,
-    role: "reviewer",
+    role,
+    organization: org._id,
   });
   const token = signToken(user);
-  await logAudit({ req: { ...req, user: { id: user._id, name: user.name } }, action: "USER_REGISTER", resource: "User", resourceId: user._id.toString() });
-  res.status(201).json({
-    success: true,
-    data: { token, user: { id: user._id, name: user.name, email: user.email, role: user.role, avatar: user.avatar } },
+  const auditReq = { ...req, user: { id: user._id, name: user.name } };
+  await runWithOrganization(org._id, async () => {
+    if (placement.created) {
+      await logAudit({ req: auditReq, action: "ORGANIZATION_CREATED", resource: "Organization", resourceId: org._id.toString(), details: { name: org.name } });
+    }
+    await logAudit({ req: auditReq, action: "USER_REGISTER", resource: "User", resourceId: user._id.toString() });
   });
+  res.status(201).json({ success: true, data: { token, user: publicUser(user, org) } });
 });
 
 const login = asyncHandler(async (req, res) => {
@@ -66,7 +111,7 @@ const login = asyncHandler(async (req, res) => {
   // Account lockout check
   if (user.isLocked()) {
     const minutesLeft = Math.ceil((user.lockUntil - Date.now()) / (60 * 1000));
-    await logAudit({ req, action: "LOGIN_BLOCKED_LOCKED", resource: "User", resourceId: user._id.toString() });
+    await logAudit({ req, action: "LOGIN_BLOCKED_LOCKED", resource: "User", resourceId: user._id.toString(), organization: user.organization });
     return res.status(423).json({
       success: false,
       error: `Account is temporarily locked due to multiple failed login attempts. Try again in ${minutesLeft} minute(s).`,
@@ -79,14 +124,14 @@ const login = asyncHandler(async (req, res) => {
     if (user.loginAttempts >= MAX_LOGIN_ATTEMPTS) {
       user.lockUntil = new Date(Date.now() + LOCK_TIME_MS);
       await user.save();
-      await logAudit({ req, action: "ACCOUNT_LOCKED", resource: "User", resourceId: user._id.toString() });
+      await logAudit({ req, action: "ACCOUNT_LOCKED", resource: "User", resourceId: user._id.toString(), organization: user.organization });
       return res.status(423).json({
         success: false,
         error: "Account locked due to 5 consecutive failed login attempts. Please wait 15 minutes.",
       });
     }
     await user.save();
-    await logAudit({ req, action: "LOGIN_FAILED", resource: "User", resourceId: user._id.toString() });
+    await logAudit({ req, action: "LOGIN_FAILED", resource: "User", resourceId: user._id.toString(), organization: user.organization });
     return res.status(401).json({ success: false, error: "Invalid email or password." });
   }
 
@@ -96,20 +141,19 @@ const login = asyncHandler(async (req, res) => {
   await user.save();
 
   const token = signToken(user);
-  await logAudit({ req: { ...req, user: { id: user._id, name: user.name } }, action: "USER_LOGIN", resource: "User", resourceId: user._id.toString() });
+  await logAudit({ req: { ...req, user: { id: user._id, name: user.name } }, action: "USER_LOGIN", resource: "User", resourceId: user._id.toString(), organization: user.organization });
 
-  res.json({
-    success: true,
-    data: { token, user: { id: user._id, name: user.name, email: user.email, role: user.role, avatar: user.avatar } },
-  });
+  const org = user.organization ? await Organization.findById(user.organization).select("name") : null;
+  res.json({ success: true, data: { token, user: publicUser(user, org) } });
 });
 
 const me = asyncHandler(async (req, res) => {
-  const user = await User.findById(req.user.id).select("-passwordHash");
+  const user = await User.findById(req.user.id).select("-passwordHash").lean();
   if (!user) {
     return res.status(404).json({ success: false, error: "User not found." });
   }
-  res.json({ success: true, data: user });
+  const org = user.organization ? await Organization.findById(user.organization).select("name").lean() : null;
+  res.json({ success: true, data: { ...user, organization: org ? { id: org._id, name: org.name } : null } });
 });
 
 const updateProfile = asyncHandler(async (req, res) => {
@@ -165,6 +209,7 @@ const googleCallback = asyncHandler(async (req, res) => {
       googleId: payload.sub,
       passwordHash: crypto.randomBytes(32).toString("hex"),
       role: "reviewer",
+      organization: (await Organization.getDefault())._id,
     });
   } else if (!user.googleId) {
     user.googleId = payload.sub;

@@ -10,6 +10,11 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:5001
 export default function Login() {
   const [mode, setMode] = useState("login"); // login | register | forgot | reset
   const [form, setForm] = useState({ name: "", email: "admin@claimassist.demo", password: "Demo1234!" });
+  // Which hospital a new account joins: "default" (single-hospital installs),
+  // "join" with an invite code, or "create" a new hospital.
+  const [hospitalMode, setHospitalMode] = useState("default");
+  const [inviteCode, setInviteCode] = useState("");
+  const [organizationName, setOrganizationName] = useState("");
   const [forgotEmail, setForgotEmail] = useState("");
   const [resetToken, setResetToken] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -51,7 +56,11 @@ export default function Login() {
         await login(form.email, form.password);
         navigate("/dashboard");
       } else if (mode === "register") {
-        await register(form);
+        await register({
+          ...form,
+          ...(hospitalMode === "join" ? { inviteCode: inviteCode.trim() } : {}),
+          ...(hospitalMode === "create" ? { organizationName: organizationName.trim() } : {}),
+        });
         navigate("/dashboard");
       } else if (mode === "forgot") {
         const res = await api.post("/auth/forgot-password", { email: forgotEmail });
@@ -252,9 +261,46 @@ export default function Login() {
             )}
 
             {mode === "register" && (
-              <p className="text-xs text-ink-500">
-                New accounts start as <span className="font-medium">Reviewer</span>. An admin can promote you from the Users page.
-              </p>
+              <div className="space-y-2">
+                <label className="label" htmlFor="hospital-mode">Hospital</label>
+                <select
+                  id="hospital-mode"
+                  className="input"
+                  value={hospitalMode}
+                  onChange={(e) => setHospitalMode(e.target.value)}
+                >
+                  <option value="default">Use the default hospital</option>
+                  <option value="join">Join my hospital with an invite code</option>
+                  <option value="create">Register a new hospital</option>
+                </select>
+                {hospitalMode === "join" && (
+                  <input
+                    className="input font-mono uppercase"
+                    placeholder="Invite code from your hospital's admin"
+                    value={inviteCode}
+                    onChange={(e) => setInviteCode(e.target.value)}
+                    required
+                    maxLength={20}
+                  />
+                )}
+                {hospitalMode === "create" && (
+                  <input
+                    className="input"
+                    placeholder="Hospital name"
+                    value={organizationName}
+                    onChange={(e) => setOrganizationName(e.target.value)}
+                    required
+                    maxLength={120}
+                  />
+                )}
+                <p className="text-xs text-ink-500">
+                  {hospitalMode === "create" ? (
+                    <>You will be this hospital&apos;s <span className="font-medium">Admin</span>. Its claims and policies are visible only to its own staff.</>
+                  ) : (
+                    <>New accounts start as <span className="font-medium">Reviewer</span>. An admin can promote you from the Users page.</>
+                  )}
+                </p>
+              </div>
             )}
 
             <motion.button whileTap={{ scale: 0.98 }} type="submit" disabled={loading} className="btn-primary w-full">

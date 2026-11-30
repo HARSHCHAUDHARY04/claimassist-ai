@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { tenantScope } = require("./plugins/tenantScope");
 
 const NotificationSchema = new mongoose.Schema(
   {
@@ -12,5 +13,7 @@ const NotificationSchema = new mongoose.Schema(
 );
 
 NotificationSchema.index({ userId: 1, read: 1, createdAt: -1 });
+
+NotificationSchema.plugin(tenantScope);
 
 module.exports = mongoose.model("Notification", NotificationSchema);

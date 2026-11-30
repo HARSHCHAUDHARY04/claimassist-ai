@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { tenantScope } = require("./plugins/tenantScope");
 
 const UserSchema = new mongoose.Schema(
   {
@@ -19,5 +20,7 @@ const UserSchema = new mongoose.Schema(
 UserSchema.methods.isLocked = function () {
   return !!(this.lockUntil && this.lockUntil > Date.now());
 };
+
+UserSchema.plugin(tenantScope);
 
 module.exports = mongoose.model("User", UserSchema);

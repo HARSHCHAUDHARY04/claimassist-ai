@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { tenantScope } = require("./plugins/tenantScope");
 
 const AuditLogSchema = new mongoose.Schema(
   {
@@ -12,5 +13,7 @@ const AuditLogSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+AuditLogSchema.plugin(tenantScope);
 
 module.exports = mongoose.model("AuditLog", AuditLogSchema);

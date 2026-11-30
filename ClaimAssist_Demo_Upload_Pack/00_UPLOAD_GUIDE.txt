@@ -2,42 +2,192 @@ CLAIMASSIST AI - LIVE UPLOAD DEMO (Case CLM-2026-004, synthetic data)
 =====================================================================
 
 All names, insurers, hospitals and policy numbers in this pack are
-fictional. Upload in this order, then analyze. Values in quotes must be
-typed exactly.
+fictional. Do the steps in this order. Anything inside "quotes" must be
+typed EXACTLY as shown (same spelling, capitals, dots and dashes) but
+WITHOUT the quote marks.
 
-1. CLAIMS page -> Browse Files -> 01_Rejection_Letter_CLM-2026-004.pdf
-   Expect: CLM-2026-004, Priya Nair, Kaveri Health Insurance Co. Ltd.,
-           Anterior Cervical Discectomy and Fusion (C5-C6), PKG SPN-0420,
-           ICD-10 M50.12, MED-NEC, ₹2,85,000,
-           admitted 15/09/2026, rejected 26/09/2026 - all fields parsed.
 
-2. POLICIES page
-   Insurer:      "Kaveri Health Insurance Co. Ltd."  (must match the claim's insurer)
-   Policy Name:  Kaveri Health - Cervical Spine Surgery Guideline
-   Policy Type:  Medical Necessity
-   Version:      2026.2
-   File:         04_Policy_Kaveri_Cervical_Spine_Surgery.pdf  -> Upload Policy
-   Expect: Indexed (8 chunks)
+BEFORE THE EVALUATOR ARRIVES
+----------------------------
+1. Make sure all four services are running:
+     Website (frontend)   http://localhost:5173
+     Node API             http://localhost:5001
+     AI service           http://localhost:8000/health  -> "status":"ok"
+     Database             MongoDB (Atlas)
+2. If you already practised the demo, reset it first (see RESET at the
+   end). Otherwise uploading the claim again fails with
+   "Claim CLM-2026-004 already exists".
+3. Log in once and open the Dashboard so it has loaded (the numbers take
+   about 8 seconds the first time).
 
-3. CLINICAL DOCUMENTS page
-   Related Claim ID: "CLM-2026-004"
-   Patient ID:       "PT-10048"
-   Document Title:   Patient Clinical Notes - Priya Nair
-   File: ONE of these (not both):
-     02_Clinical_Report_Priya_Nair.pdf           normal PDF (fast)
-     03b_Clinical_Report_page1_SCANNED.png       scanned image -> shows OCR (~3 s)
-     03_Clinical_Report_SCANNED.pdf              3-page scan -> OCR (~15 s, slower)
-   (The scanned files need Tesseract installed on the AI service.)
 
-4. Open CLM-2026-004 -> Analyze Claim
-   Expect: 4 of 4 requirements MATCH (guideline sections 3.1-3.4),
-           appealability about 98, class STRONG.
+LOGIN CREDENTIALS
+-----------------
+   ADMIN  (use this for the whole demo)
+     Name:      Alex Rivera
+     Email:     "admin@claimassist.demo"
+     Password:  "Demo1234!"
+     Can do:    everything - upload claims, policies and clinical notes,
+                Load Demo Case, Analyze Claim, Generate Appeal, approve
+                appeals, Batch Import, Users page and Audit Logs.
 
-5. Generate Appeal -> Approve as reviewer -> Download PDF.
+   REVIEWER  (optional - to show role-based access)
+     Name:      Jordan Lee
+     Email:     "reviewer@claimassist.demo"
+     Password:  "Demo1234!"
+     Can do:    view claims and analysis, edit / Approve / Reject appeals,
+                Download PDF, record the insurer's outcome.
+     Cannot:    upload anything, Analyze Claim, Generate Appeal, Batch
+                Import, delete claims, Users page or Audit Logs.
 
-Optional: Claims -> Batch Import (CSV) -> 05_Batch_Claims_Import.csv
-          (8 valid claims; 2 rows are invalid on purpose - a duplicate
-          claim ID and a missing claim ID - to show skip reporting).
+   So do Steps 1-4 as ADMIN. For Step 5 you can either stay as admin, or
+   log out and log in as REVIEWER to approve the appeal (shows that a
+   second person reviews the AI draft).
 
-If you need to repeat the demo, delete CLM-2026-004, its clinical document
-and the Kaveri Health policy first.
+
+STEP 1 - UPLOAD THE REJECTION LETTER  (Claims page)
+---------------------------------------------------
+   Sidebar -> Claims -> Browse Files
+   File:  01_Rejection_Letter_CLM-2026-004.pdf
+   Nothing to type - every field is read from the letter automatically.
+
+   Expect these values on the new claim:
+     Claim ID ............ CLM-2026-004
+     Patient ............. Priya Nair (Synthetic)
+     Patient ID .......... PT-10048
+     Insurer ............. Kaveri Health Insurance Co. Ltd.
+     Hospital ............ Lakeview Spine and Neuro Hospital, Kochi
+     Procedure ........... Anterior Cervical Discectomy and Fusion (C5-C6)
+     Package Code ........ PKG SPN-0420
+     ICD-10 Code ......... M50.12
+     Rejection Code ...... MED-NEC
+     Amount .............. ₹2,85,000
+     Date of Admission ... 15/09/2026
+     Rejection Date ...... 26/09/2026
+
+   Talking point: all 12 fields were extracted with rules (regex); no AI
+   guesswork was needed.
+
+
+STEP 2 - UPLOAD THE INSURER'S POLICY  (Policies page)
+-----------------------------------------------------
+   Sidebar -> Policies, then fill the form:
+
+     Insurer:       "Kaveri Health Insurance Co. Ltd."
+     Policy Name:   "Kaveri Health - Cervical Spine Surgery Guideline"
+     Policy Type:   "Medical Necessity"        (already filled in)
+     Version:       "2026.2"                   (replace the default 1.0)
+     File:          04_Policy_Kaveri_Cervical_Spine_Surgery.pdf
+   -> Upload Policy
+
+   Expect: Indexed Status shows Indexed (8 chunks).
+
+   IMPORTANT: the Insurer must match the claim's insurer, or "Analyze
+   Claim" cannot find the policy. The match ignores capitals, dots and
+   spaces, but the words must be the same.
+
+   Talking point: the policy is split into chunks, turned into vectors
+   with the MiniLM embedding model and stored in a FAISS index (RAG).
+
+
+STEP 3 - UPLOAD THE DOCTOR'S CLINICAL NOTES  (Clinical Documents page)
+----------------------------------------------------------------------
+   Sidebar -> Clinical Documents, then fill the form:
+
+     Related Claim ID:  "CLM-2026-004"
+     Patient ID:        "PT-10048"
+     Document Title:    "Patient Clinical Notes - Priya Nair"
+     File:              choose ONLY ONE of these:
+
+       02_Clinical_Report_Priya_Nair.pdf      normal PDF        instant
+       03b_Clinical_Report_page1_SCANNED.png  scanned image     ~2 sec
+       03_Clinical_Report_SCANNED.pdf         3-page scan       ~7 sec
+
+   Recommended for the demo: the PNG. It shows OCR (reading text from a
+   scanned image) and is still quick. All three give the same result.
+
+   IMPORTANT: Related Claim ID must be exactly "CLM-2026-004", or the
+   claim cannot find its notes.
+
+
+STEP 4 - ANALYZE THE CLAIM
+--------------------------
+   Sidebar -> Claims -> open CLM-2026-004 -> Analyze Claim
+
+   Expect:
+     Appealability score ... 97.8   (class: STRONG)
+     Requirements .......... 4 of 4 MATCH
+       Section 3.1 Duration of Symptoms     12 weeks (policy needs 6)
+       Section 3.2 Conservative Care        physiotherapy 8 weeks (needs 4)
+                                            + NSAID + home exercise
+       Section 3.3 Response to Treatment    treatment failed
+       Section 3.4 Doctor's Documentation   surgery rationale on file
+     Claim status changes to READY_FOR_APPEAL.
+
+   Tabs worth showing: Denial Analysis, Policy Evidence (cited sections
+   and pages), Clinical Evidence (source snippets), AI Analysis (score
+   breakdown), Ask AI (chat).
+
+
+STEP 5 - GENERATE, APPROVE AND DOWNLOAD THE APPEAL
+--------------------------------------------------
+   On the claim page: Generate Appeal
+   -> the Appeal Review screen opens
+   -> (optional) edit a sentence and Save Changes to show version history
+   -> Approve
+   -> Download PDF   (the full appeal packet)
+
+   Talking point: the letter is built only from verified evidence, with
+   [policy, section, page] citations, and is labelled "AI-GENERATED
+   DRAFT - REQUIRES HUMAN REVIEW".
+
+
+STEP 6 (OPTIONAL) - RECORD THE INSURER'S DECISION
+-------------------------------------------------
+   On the approved appeal: Mark as Submitted
+   -> then choose the outcome:
+        Won (₹2,85,000)  or  Partially won  or  Denial upheld
+      For Partially won, type an amount, e.g. "200000", then Save.
+   The Analytics page then shows the win rate and amount recovered.
+
+
+STEP 7 (OPTIONAL) - BATCH IMPORT
+--------------------------------
+   Sidebar -> Claims -> Batch Import (CSV)
+   File:  05_Batch_Claims_Import.csv
+
+   Expect: 8 claims imported (CLM-2026-101 to CLM-2026-108) and 2 rows
+   skipped on purpose:
+     - a duplicate Claim ID (CLM-2026-101 appears twice)
+     - a row with no Claim ID
+   Then set "Sort claims" to "Highest priority" to rank them by
+   estimated recoverable amount.
+
+
+IF SOMETHING GOES WRONG
+-----------------------
+   "Claim CLM-2026-004 already exists"
+       -> the demo was run before. Do the RESET below.
+   "No indexed policy found for insurer ..."
+       -> the Insurer in Step 2 was typed differently. Upload the policy
+          again with "Kaveri Health Insurance Co. Ltd."
+   "No clinical notes found for claim CLM-2026-004"
+       -> Related Claim ID in Step 3 was wrong. Upload the notes again
+          with "CLM-2026-004".
+   Scanned file gives an OCR error
+       -> Tesseract is not available; use 02_Clinical_Report_Priya_Nair.pdf.
+
+
+RESET (to run the demo again)
+-----------------------------
+   Deleting the claim on the website is not enough: it is only hidden
+   (soft delete), and policies and clinical documents have no delete
+   button. Run this from the project folder instead:
+
+       cd server
+       node scripts/reset-upload-demo.js
+
+   It removes CLM-2026-004, the batch claims CLM-2026-101 to 108, the
+   Kaveri policy, the clinical notes, their analysis, appeals,
+   notifications and audit-log entries. The built-in demo cases
+   (CLM-2026-001 to 003, "Load Demo Case") are NOT touched.

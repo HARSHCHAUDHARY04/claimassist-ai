@@ -47,6 +47,22 @@ RECOMMENDED_DOCUMENTS = {
         "Signed letter of medical necessity from the ordering physician",
         "Physician order with clinical rationale for the requested service",
     ],
+    "investigation": [
+        "Imaging or laboratory reports cited by the treating doctor (MRI/CT/X-ray, ECG, blood tests) with dates",
+        "Radiologist's or pathologist's signed report, not just the film or summary",
+    ],
+    "pre_authorisation": [
+        "Cashless pre-authorisation approval letter with its reference number",
+        "If admitted as an emergency: casualty notes and proof the insurer/TPA was intimated within the policy's time limit",
+    ],
+    "room_category": [
+        "Itemised bill showing the room category and per-day room rent",
+        "Hospital tariff card for the room category, and the policy's room-rent clause",
+    ],
+    "ped_disclosure": [
+        "Copy of the proposal form showing the condition was disclosed",
+        "Earliest consultation or prescription showing when the condition was first diagnosed (after policy inception)",
+    ],
     "general": [
         "Documentation that directly addresses this requirement's wording",
     ],

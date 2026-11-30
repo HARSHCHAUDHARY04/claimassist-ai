@@ -20,6 +20,11 @@ const CRITERIA_QUERIES = [
   "What conservative treatment such as physiotherapy or medication must be tried first?",
   "Must the records show conservative treatment failed or did not improve symptoms?",
   "What must the treating physician document as the clinical rationale?",
+  // Non-spine conditions (cardiac, orthopaedic, maternity policies):
+  "Which investigation or diagnostic reports such as ECG, X-ray, ultrasound or angiography must be on file?",
+  "Is pre-authorisation required, and within how many hours must an emergency admission be intimated?",
+  "What is the room rent limit per day and which room category is eligible?",
+  "Are pre-existing diseases covered only if disclosed in the proposal form?",
 ];
 
 // Merges several retrievals, keeping each chunk once at its best relevance.

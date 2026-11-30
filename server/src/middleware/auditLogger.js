@@ -1,7 +1,7 @@
 const mongoose = require("mongoose");
 const AuditLog = require("../models/AuditLog");
 
-async function logAudit({ req, action, resource, resourceId, details }) {
+async function logAudit({ req, action, resource, resourceId, details, organization }) {
   try {
     const rawUserId = req?.user?.id;
     const userId = rawUserId && mongoose.isValidObjectId(rawUserId) ? rawUserId : null;
@@ -16,6 +16,9 @@ async function logAudit({ req, action, resource, resourceId, details }) {
       resourceId,
       details,
       ipAddress,
+      // Inside a request the tenantScope plugin stamps the hospital; events
+      // that happen before sign-in (login, lockout) pass it explicitly.
+      ...(organization ? { organization } : {}),
     });
   } catch (err) {
     console.error("[AuditLog Error]", err.message);

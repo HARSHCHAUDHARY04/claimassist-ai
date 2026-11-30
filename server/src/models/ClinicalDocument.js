@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { tenantScope } = require("./plugins/tenantScope");
 
 const ClinicalDocumentSchema = new mongoose.Schema(
   {
@@ -10,5 +11,7 @@ const ClinicalDocumentSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+ClinicalDocumentSchema.plugin(tenantScope);
 
 module.exports = mongoose.model("ClinicalDocument", ClinicalDocumentSchema);

@@ -11,6 +11,9 @@ class ParseClaimRequest(BaseModel):
 
 class ExtractEvidenceRequest(BaseModel):
     filePath: Optional[str] = None
+    # Several clinical documents for one claim (e.g. the original notes plus
+    # a report uploaded later to fix a gap); read together as one record.
+    filePaths: Optional[List[str]] = None
     rawText: Optional[str] = None
 
 
@@ -85,3 +88,21 @@ class ClaimChatRequest(BaseModel):
     claim: Dict[str, Any] = {}
     matchedRequirements: List[Dict[str, Any]] = []
     history: List[ChatTurn] = []
+
+
+class TranslateAppealRequest(BaseModel):
+    claim: Dict[str, Any]
+    denialInfo: Dict[str, Any]
+    policySections: List[Dict[str, Any]]
+    matchedRequirements: List[Dict[str, Any]]
+    appealability: Dict[str, Any]
+    language: str = "hi"
+
+
+class OmbudsmanComplaintRequest(BaseModel):
+    claim: Dict[str, Any]
+    denialInfo: Dict[str, Any]
+    policySections: List[Dict[str, Any]]
+    matchedRequirements: List[Dict[str, Any]]
+    appealability: Dict[str, Any]
+    grievance: Dict[str, Any]

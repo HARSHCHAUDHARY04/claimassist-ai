@@ -3,6 +3,7 @@ import DashboardLayout from "../layouts/DashboardLayout";
 import { useAuth } from "../context/AuthContext";
 import api, { errorMessage } from "../services/api";
 import { useToast } from "../context/ToastContext";
+import HospitalCard from "../components/HospitalCard";
 import { KeyRound, Eye, EyeOff, Palette, Shield, User } from "lucide-react";
 
 export default function Settings() {
@@ -70,6 +71,7 @@ export default function Settings() {
       <div className="grid md:grid-cols-2 gap-6 max-w-5xl">
         {/* Left Column: Profile & Info */}
         <div className="space-y-6">
+          <HospitalCard isAdmin={user?.role === "admin"} />
           <form onSubmit={handleProfileUpdate} className="card p-6 space-y-4">
             <h2 className="text-sm font-semibold text-ink-900 dark:text-white flex items-center gap-2 pb-2 border-b border-surface-border dark:border-slate-800">
               <Shield size={16} className="text-brand-500" />

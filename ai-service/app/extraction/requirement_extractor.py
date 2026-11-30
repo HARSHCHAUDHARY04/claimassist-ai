@@ -13,7 +13,9 @@ import re
 from typing import List, Dict, Any
 
 REQUIREMENT_SIGNAL_PATTERN = re.compile(
-    r"([^.]*\b(?:must|required|at least|prior to|shall|need to)\b[^.]*\.)",
+    # A "." inside "Rs. 5,000", "No. 12" or "2.5" does not end a sentence.
+    r"((?:[^.]|(?<=Rs)\.|(?<=No)\.|\.(?=\d))*\b(?:must|required|at least|prior to|shall|need to|payable up to|only if|limited to|not exceed)\b"
+    r"(?:[^.]|(?<=Rs)\.|(?<=No)\.|\.(?=\d))*\.)",
     re.IGNORECASE,
 )
 
@@ -25,10 +27,18 @@ DOCUMENT_META_PATTERN = re.compile(r"^this\s+(?:guideline|policy|document)\b", r
 # Human-readable short labels inferred from keywords in the requirement text,
 # used to align requirements with clinical evidence fields during matching.
 LABEL_RULES = [
-    (r"persist(ed)?\s+for\s+at\s+least|duration\s+of\s+symptoms|six\s*\(?6\)?\s*weeks", "symptom_duration"),
+    (r"persist(ed)?\s+for\s+at\s+least|duration\s+of\s+symptoms", "symptom_duration"),
     (r"fail(ed|ure)\s+to\s+produce|meaningful\s+improvement|intolerant", "treatment_failure"),
-    (r"conservative\s+(?:\([^)]*\)\s+)?treatment|physical\s+therapy|physiotherapy|pharmacologic", "conservative_treatment"),
+    (r"conservative\s+(?:\([^)]*\)\s+)?treatment|physical\s+therapy|physiotherapy|pharmacologic|\bNSAIDs?\b", "conservative_treatment"),
+    # A bare "six (6) weeks" with no treatment named is a symptom-duration rule;
+    # "six weeks of physiotherapy" is caught by the rule above first.
+    (r"six\s*\(?6\)?\s*weeks", "symptom_duration"),
     (r"physician.{0,20}document|clinical\s+rationale|advanced\s+imaging", "physician_documentation"),
+    # Non-clinical conditions behind PREAUTH / ROOM-RENT / PED rejections.
+    (r"pre-?authori[sz]ation|cashless\s+(?:approval|request|authori[sz]ation)|prior\s+approval|intimat(?:e|ed|ion)\s+(?:the\s+insurer\s+)?within", "pre_authorisation"),
+    (r"room\s+(?:rent|category|charges?|tariff)|single\s+private\s+room|per\s+day\s+of\s+(?:the\s+)?sum\s+insured", "room_category"),
+    (r"pre-?existing|disclos|proposal\s+form", "ped_disclosure"),
+    (r"investigation|diagnostic\s+(?:test|report)|imaging|\bMRI\b|\bCT\b|x-?ray|\bECG\b|angiogra|echocardiogra|ultrasound|\bUSG\b|sonograph|laboratory|lab\s+report", "investigation"),
 ]
 
 

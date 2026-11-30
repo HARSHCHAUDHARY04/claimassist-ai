@@ -24,16 +24,16 @@ _CURRENCY = r"(?:₹|rs\.?|inr|\$)?"
 FIELD_PATTERNS = {
     "claimId": r"claim\s*(?:id|no\.?|number)\s*[:\-]?\s*([A-Za-z0-9\-/]+)",
     "payer": r"(?:payer\s*[:\-]?|(?:insurer|insurance\s*company)(?:\s*name)?\s*[:\-])\s*([^\n\r]+)",
-    "procedure": r"procedure\s*[:\-]?\s*(?!code)([^\n\r]+)",
-    "procedureCode": r"(?:procedure|package)\s*code\s*[:\-]?\s*([A-Za-z0-9\- ]+)",
+    "procedure": r"(?:treatment\s*/\s*)?procedure\s*[:\-]?\s*(?!code)([^\n\r]+)",
+    "procedureCode": r"(?:(?:procedure|package)\s*code|package)\s*[:\-]\s*([A-Za-z0-9\- ]+)",
     "diagnosisCode": r"(?:diagnosis|icd(?:-?10)?)\s*code\s*[:\-]?\s*([A-Za-z0-9. ]+)",
-    "denialCode": r"(?:denial|rejection|repudiation)\s*code\s*[:\-]?\s*([A-Za-z0-9\-]+)",
+    "denialCode": r"(?:denial|rejection|repudiation|reason)\s*code\s*[:\-]?\s*([A-Za-z0-9\-]+)",
     "denialReason": r"(?:(?:denial|rejection|repudiation)\s*reason|reason\s*for\s*(?:denial|rejection|repudiation))\s*[:\-]?\s*([^\n\r]+)",
     "amount": rf"(?:billed|claimed|claim)?\s*amount(?:\s*claimed)?\s*[:\-]?\s*{_CURRENCY}\s*([\d,]+\.?\d*)",
     "dateOfService": rf"(?:date\s*of\s*(?:service|admission)|admission\s*date)\s*[:\-]?\s*({_DATE})",
     "provider": r"(?:provider\s*[:\-]?|hospital(?:\s*name)?\s*[:\-])\s*([^\n\r]+)",
     "patientName": r"(?:patient\s*name|name\s*of\s*(?:the\s*)?patient|insured\s*name)\s*[:\-]?\s*([^\n\r]+)",
-    "patientId": r"(?:patient\s*id|member\s*id|uhid)\s*[:\-]?\s*([A-Za-z0-9\-]+)",
+    "patientId": r"(?:patient\s*id|member\s*id|member\s*/\s*patient\s*id|uhid)\s*[:\-]?\s*([A-Za-z0-9\-]+)",
 }
 
 # Quoted remarks end at the closing quote; PDF text has no blank lines, so
@@ -51,6 +51,9 @@ DENIAL_DATE_PATTERN = (
 )
 
 _DATE_FIELDS = ("dateOfService", "denialDate")
+
+# An unlabelled line that is just an insurer's name, e.g. "Kaveri Health Insurance Co. Ltd."
+INSURER_LINE_PATTERN = r"^\s*([A-Z][A-Za-z&.'\- ]{2,60}?\b(?:Insurance|Assurance)\b[A-Za-z&.,'\- ]{0,30}?)\s*$"
 
 
 def normalize_date(value):
@@ -149,30 +152,37 @@ def _llm_nlp_fallback(text: str, current_result: dict) -> dict:
         sources = current_result.setdefault("fieldSources", {})
         rejected = current_result.setdefault("rejectedLLMFields", [])
 
-        if isinstance(provider, MockLLMProvider):
-            candidates, source_label = _heuristic_fields(text), "heuristic"
-        else:
-            raw = provider.complete(
-                system_prompt="You extract structured data from healthcare claim documents. "
-                              "You only report values that are written in the document.",
-                user_prompt=LLM_EXTRACTION_PROMPT.format(text=text[:6000]),
-                max_tokens=800,
-            )
-            candidates, source_label = parse_llm_json(raw) or {}, "llm"
+        # A live LLM is asked first; the pattern heuristics then fill whatever
+        # is still missing, so an unhelpful or ungrounded LLM answer can never
+        # leave the result worse than having no LLM at all.
+        passes = []
+        if not isinstance(provider, MockLLMProvider):
+            try:
+                raw = provider.complete(
+                    system_prompt="You extract structured data from healthcare claim documents. "
+                                  "You only report values that are written in the document.",
+                    user_prompt=LLM_EXTRACTION_PROMPT.format(text=text[:6000]),
+                    max_tokens=800,
+                )
+                passes.append((parse_llm_json(raw) or {}, "llm"))
+            except Exception as err:
+                logger.warning("LLM claim extraction failed, using heuristics only: %s", err)
+        passes.append((_heuristic_fields(text), "heuristic"))
 
-        for field, value in candidates.items():
-            if field not in current_result or current_result[field] is not None or value in (None, ""):
-                continue
-            if field == "amount":
-                if parse_amount(value) is None:
-                    rejected.append({"field": field, "value": value, "reason": "not a number"})
+        for candidates, source_label in passes:
+            for field, value in candidates.items():
+                if field not in current_result or current_result[field] is not None or value in (None, ""):
                     continue
-                value = parse_amount(value)
-            if source_label == "llm" and not is_grounded(value, text):
-                rejected.append({"field": field, "value": value, "reason": "not found in document text"})
-                continue
-            current_result[field] = normalize_date(value) if field in _DATE_FIELDS else value
-            sources[field] = source_label
+                if field == "amount":
+                    if parse_amount(value) is None:
+                        rejected.append({"field": field, "value": value, "reason": "not a number"})
+                        continue
+                    value = parse_amount(value)
+                if source_label == "llm" and not is_grounded(value, text):
+                    rejected.append({"field": field, "value": value, "reason": "not found in document text"})
+                    continue
+                current_result[field] = normalize_date(value) if field in _DATE_FIELDS else value
+                sources[field] = source_label
 
         _recompute_confidence(current_result)
         current_result["extractedByNLP"] = any(v != "regex" for v in sources.values())
@@ -198,6 +208,12 @@ def parse_claim_text(text: str) -> dict:
         result["amount"] = parse_amount(result["amount"])
     result["dateOfService"] = normalize_date(result.get("dateOfService"))
 
+    # Letterheads often name the insurer on a line of its own, without a label.
+    if not result.get("payer"):
+        head = re.search(INSURER_LINE_PATTERN, text, re.MULTILINE)
+        if head:
+            result["payer"] = _clean(head.group(1))
+
     eob_match = re.search(EOB_EXPLANATION_PATTERN, text, re.IGNORECASE | re.DOTALL)
     result["eobExplanation"] = _clean(eob_match.group(1) or eob_match.group(2)) if eob_match else None
     result["denialDate"] = _extract_denial_date(text)
@@ -213,7 +229,41 @@ def parse_claim_text(text: str) -> dict:
         logger.info("Regex extraction confidence %.2f low (missing: %s), triggering NLP pass...", result["extractionConfidence"], missing_keys)
         result = _llm_nlp_fallback(text, result)
 
+    result["warnings"] = _ocr_warnings(text, result)
+    result["needsReview"] = bool(result["warnings"]) or result.get("claimId") is None
     return result
+
+
+_AMOUNT_LINE = re.compile(r"(?:claimed|billed|claim)?\s*amount[^\n:]*[:\-]\s*([^\n]{0,30})", re.IGNORECASE)
+_CURRENCY_MARK = re.compile(r"₹|\brs\.?|\binr\b", re.IGNORECASE)
+
+
+def _ocr_warnings(text, result: dict) -> list:
+    """Fields a person should check when the letter was read by OCR.
+
+    Tesseract's English model has no ₹ glyph: "₹1,20,000" comes out as
+    "21,20,000" or "%1,20,000", and the letter O in ICD-10 codes as zero.
+    Neither can be corrected safely by rule, so they are flagged instead."""
+    from app.services.document_processor import used_ocr
+    if not used_ocr(text):
+        return []
+    warnings = []
+    if result.get("amount") is not None:
+        m = _AMOUNT_LINE.search(text)
+        if m and not _CURRENCY_MARK.search(m.group(1)):
+            warnings.append({
+                "field": "amount",
+                "message": ("The amount was read from a scanned image without a ₹ sign. OCR often reads ₹ as a digit "
+                            "(₹1,20,000 can become 21,20,000), so please check it against the letter."),
+            })
+    code = result.get("diagnosisCode")
+    if code and re.match(r"^\d", str(code)):
+        warnings.append({
+            "field": "diagnosisCode",
+            "message": "ICD-10 codes start with a letter. OCR may have read the letter O as zero; please check it.",
+        })
+    warnings.append({"field": None, "message": "This letter was read by OCR. Check every field against the original."})
+    return warnings
 
 
 def parse_claim_json(payload: dict) -> dict:

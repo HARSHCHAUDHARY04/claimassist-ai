@@ -38,8 +38,52 @@ class VectorStore:
         """Returns top_k matching chunks for a policy, or None if the policy isn't indexed."""
         raise NotImplementedError
 
+    def get_chunks(self, policy_id: str) -> Optional[List[Dict[str, Any]]]:
+        """All chunks of a policy (text + metadata, in chunk order), or None if not indexed.
+        Used for keyword (BM25) scoring and as the offline fallback."""
+        return _read_local_meta(policy_id)
+
+    def has_vectors(self, policy_id: str) -> bool:
+        raise NotImplementedError
+
     def is_indexed(self, policy_id: str) -> bool:
         raise NotImplementedError
+
+
+def _meta_dir() -> str:
+    d = os.getenv("VECTOR_INDEX_DIR", os.path.join(os.path.dirname(__file__), "..", "..", "storage", "indexes"))
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def _write_local_meta(policy_id, payer, policy_name, chunks, embedded: bool):
+    metadata = {
+        "policyId": policy_id,
+        "payer": payer,
+        "policyName": policy_name,
+        "chunkCount": len(chunks),
+        "embedded": embedded,
+        "chunks": [
+            {"chunkIndex": i, "text": c["text"], "page": c["page"], "section": c["section"]}
+            for i, c in enumerate(chunks)
+        ],
+    }
+    with open(os.path.join(_meta_dir(), f"{policy_id}.meta.json"), "w", encoding="utf-8") as f:
+        json.dump(metadata, f, indent=2)
+    return metadata
+
+
+def _read_local_meta(policy_id) -> Optional[List[Dict[str, Any]]]:
+    path = os.path.join(_meta_dir(), f"{policy_id}.meta.json")
+    if not os.path.exists(path):
+        return None
+    with open(path, "r", encoding="utf-8") as f:
+        meta = json.load(f)
+    return [
+        {**c, "policyName": meta["policyName"], "payer": meta["payer"]}
+        for c in meta["chunks"]
+    ]
+
 
 
 # ---------------------------------------------------------------------------
@@ -48,11 +92,7 @@ class VectorStore:
 
 class FaissVectorStore(VectorStore):
     def __init__(self):
-        self.index_dir = os.getenv(
-            "VECTOR_INDEX_DIR",
-            os.path.join(os.path.dirname(__file__), "..", "..", "storage", "indexes"),
-        )
-        os.makedirs(self.index_dir, exist_ok=True)
+        self.index_dir = _meta_dir()
 
     def _paths(self, policy_id: str):
         return (
@@ -61,30 +101,22 @@ class FaissVectorStore(VectorStore):
         )
 
     def upsert_chunks(self, policy_id, payer, policy_name, chunks, embeddings) -> int:
+        faiss_path, _ = self._paths(policy_id)
+        if embeddings is None:
+            # Embedding model unavailable: keep a keyword-searchable index only.
+            if os.path.exists(faiss_path):
+                os.remove(faiss_path)
+            _write_local_meta(policy_id, payer, policy_name, chunks, embedded=False)
+            return len(chunks)
+
         import numpy as np
         import faiss
 
         embeddings = np.array(embeddings, dtype="float32")
-        dim = embeddings.shape[1]
-        index = faiss.IndexFlatIP(dim)  # cosine similarity via normalized inner product
+        index = faiss.IndexFlatIP(embeddings.shape[1])  # cosine similarity via normalized inner product
         index.add(embeddings)
-
-        faiss_path, meta_path = self._paths(policy_id)
         faiss.write_index(index, faiss_path)
-
-        metadata = {
-            "policyId": policy_id,
-            "payer": payer,
-            "policyName": policy_name,
-            "chunkCount": len(chunks),
-            "chunks": [
-                {"chunkIndex": i, "text": c["text"], "page": c["page"], "section": c["section"]}
-                for i, c in enumerate(chunks)
-            ],
-        }
-        with open(meta_path, "w", encoding="utf-8") as f:
-            json.dump(metadata, f, indent=2)
-
+        _write_local_meta(policy_id, payer, policy_name, chunks, embedded=True)
         return len(chunks)
 
     def search(self, policy_id, query_embedding, top_k):
@@ -109,6 +141,7 @@ class FaissVectorStore(VectorStore):
                 continue
             chunk = metadata["chunks"][idx]
             results.append({
+                "chunkIndex": int(idx),
                 "policyName": metadata["policyName"],
                 "payer": metadata["payer"],
                 "section": chunk["section"],
@@ -118,9 +151,12 @@ class FaissVectorStore(VectorStore):
             })
         return results
 
-    def is_indexed(self, policy_id):
+    def has_vectors(self, policy_id):
         faiss_path, meta_path = self._paths(policy_id)
         return os.path.exists(faiss_path) and os.path.exists(meta_path)
+
+    def is_indexed(self, policy_id):
+        return os.path.exists(self._paths(policy_id)[1])
 
 
 # ---------------------------------------------------------------------------
@@ -166,6 +202,10 @@ class QdrantVectorStore(VectorStore):
             collection_name=self.collection,
             points_selector=self.qmodels.FilterSelector(filter=self._policy_filter(policy_id)),
         )
+        # A local copy of the chunk text powers keyword scoring and the offline fallback.
+        _write_local_meta(policy_id, payer, policy_name, chunks, embedded=embeddings is not None)
+        if embeddings is None:
+            return len(chunks)
 
         points = []
         for i, (chunk, vec) in enumerate(zip(chunks, embeddings)):
@@ -189,7 +229,7 @@ class QdrantVectorStore(VectorStore):
         return len(points)
 
     def search(self, policy_id, query_embedding, top_k):
-        if not self.is_indexed(policy_id):
+        if not self.has_vectors(policy_id):
             return None
 
         response = self.client.query_points(
@@ -200,6 +240,7 @@ class QdrantVectorStore(VectorStore):
         )
         return [
             {
+                "chunkIndex": h.payload.get("chunkIndex"),
                 "policyName": h.payload["policyName"],
                 "payer": h.payload["payer"],
                 "section": h.payload["section"],
@@ -210,13 +251,29 @@ class QdrantVectorStore(VectorStore):
             for h in response.points
         ]
 
-    def is_indexed(self, policy_id):
+    def has_vectors(self, policy_id):
         result = self.client.count(
             collection_name=self.collection,
             count_filter=self._policy_filter(policy_id),
             exact=True,
         )
         return result.count > 0
+
+    def is_indexed(self, policy_id):
+        return self.has_vectors(policy_id) or _read_local_meta(policy_id) is not None
+
+    def get_chunks(self, policy_id):
+        local = _read_local_meta(policy_id)
+        if local is not None:
+            return local
+        points, _ = self.client.scroll(
+            collection_name=self.collection, scroll_filter=self._policy_filter(policy_id),
+            limit=2000, with_payload=True, with_vectors=False,
+        )
+        if not points:
+            return None
+        rows = sorted((p.payload for p in points), key=lambda pl: pl.get("chunkIndex", 0))
+        return [{k: pl[k] for k in ("chunkIndex", "text", "page", "section", "policyName", "payer")} for pl in rows]
 
 
 _vector_store: Optional[VectorStore] = None

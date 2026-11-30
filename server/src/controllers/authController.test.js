@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const User = require("../models/User");
 const AuditLog = require("../models/AuditLog");
+const Organization = require("../models/Organization");
 const { forgotPassword, resetPassword } = require("./authController");
 
 describe("authController - Password Reset", () => {
@@ -126,15 +127,74 @@ describe("authController - register", () => {
     process.env.JWT_SECRET = "test-secret";
   });
 
+  const DEFAULT_ORG = { _id: "64b000000000000000000001", name: "Default Hospital" };
+  const OTHER_ORG = { _id: "64b000000000000000000002", name: "City Hospital", inviteCode: "ABC123DEF0" };
+
   it("always creates a reviewer, even when the request asks for admin", async () => {
     vi.spyOn(User, "findOne").mockResolvedValue(null);
+    vi.spyOn(Organization, "getDefault").mockResolvedValue(DEFAULT_ORG);
     const create = vi.spyOn(User, "create").mockImplementation(async (doc) => ({ _id: "507f1f77bcf86cd799439011", ...doc }));
     const req = { body: { name: "Eve", email: "eve@test.com", password: "LongEnough1", role: "admin" }, headers: {}, socket: {} };
     const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
 
     await register(req, res, vi.fn());
-    expect(create).toHaveBeenCalledWith(expect.objectContaining({ role: "reviewer" }));
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ role: "reviewer", organization: DEFAULT_ORG._id }));
     expect(res.status).toHaveBeenCalledWith(201);
+  });
+
+  it("joins an existing hospital as a reviewer with a valid invite code", async () => {
+    vi.spyOn(User, "findOne").mockResolvedValue(null);
+    const findOrg = vi.spyOn(Organization, "findOne").mockResolvedValue(OTHER_ORG);
+    const create = vi.spyOn(User, "create").mockImplementation(async (doc) => ({ _id: "507f1f77bcf86cd799439012", ...doc }));
+    const req = { body: { name: "Raj", email: "raj@test.com", password: "LongEnough1", inviteCode: " abc123def0 " }, headers: {}, socket: {} };
+    const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
+
+    await register(req, res, vi.fn());
+    expect(findOrg).toHaveBeenCalledWith({ inviteCode: "ABC123DEF0" });
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ role: "reviewer", organization: OTHER_ORG._id }));
+    expect(res.json.mock.calls[0][0].data.user.organization.name).toBe("City Hospital");
+  });
+
+  it("rejects an unknown invite code without creating an account", async () => {
+    vi.spyOn(User, "findOne").mockResolvedValue(null);
+    vi.spyOn(Organization, "findOne").mockResolvedValue(null);
+    const create = vi.spyOn(User, "create");
+    const req = { body: { name: "Raj", email: "raj@test.com", password: "LongEnough1", inviteCode: "WRONG" }, headers: {}, socket: {} };
+    const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
+
+    await register(req, res, vi.fn());
+    expect(res.status).toHaveBeenCalledWith(422);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("makes the person who creates a new hospital its admin", async () => {
+    vi.spyOn(User, "findOne").mockResolvedValue(null);
+    vi.spyOn(Organization, "exists").mockResolvedValueOnce({ _id: "x" }).mockResolvedValueOnce(null);
+    const createOrg = vi.spyOn(Organization, "create").mockImplementation(async (doc) => ({ _id: "64b000000000000000000003", ...doc }));
+    const create = vi.spyOn(User, "create").mockImplementation(async (doc) => ({ _id: "507f1f77bcf86cd799439013", ...doc }));
+    const req = { body: { name: "Dr Mehta", email: "m@test.com", password: "LongEnough1", organizationName: "Sunrise Hospital" }, headers: {}, socket: {} };
+    const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
+
+    await register(req, res, vi.fn());
+    // "sunrise-hospital" is taken, so the slug gets a suffix.
+    expect(createOrg).toHaveBeenCalledWith(expect.objectContaining({ name: "Sunrise Hospital", slug: "sunrise-hospital-2" }));
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ role: "admin", organization: "64b000000000000000000003" }));
+    expect(res.status).toHaveBeenCalledWith(201);
+  });
+
+  it("refuses to create hospitals when ALLOW_ORGANIZATION_SIGNUP is false", async () => {
+    process.env.ALLOW_ORGANIZATION_SIGNUP = "false";
+    try {
+      vi.spyOn(User, "findOne").mockResolvedValue(null);
+      const createOrg = vi.spyOn(Organization, "create");
+      const req = { body: { name: "X", email: "x@test.com", password: "LongEnough1", organizationName: "Rogue Clinic" }, headers: {}, socket: {} };
+      const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
+      await register(req, res, vi.fn());
+      expect(res.status).toHaveBeenCalledWith(403);
+      expect(createOrg).not.toHaveBeenCalled();
+    } finally {
+      delete process.env.ALLOW_ORGANIZATION_SIGNUP;
+    }
   });
 
   it("rejects passwords shorter than 8 characters", async () => {

@@ -8,6 +8,7 @@ import ScoreGauge from "../components/ScoreGauge";
 import ConfirmDialog from "../components/ConfirmDialog";
 import VersionHistory from "../components/appeal/VersionHistory";
 import OutcomeCard from "../components/appeal/OutcomeCard";
+import FollowOnDocuments from "../components/appeal/FollowOnDocuments";
 import { SkeletonCard } from "../components/Skeletons";
 import api, { errorMessage } from "../services/api";
 import { useToast } from "../context/ToastContext";
@@ -281,6 +282,8 @@ export default function AppealReview() {
           </div>
         </div>
       </div>
+
+      <FollowOnDocuments appeal={appeal} claimId={claimId} onUpdated={setAppeal} />
 
       <AnimatePresence>
         {showHistory && (

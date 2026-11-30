@@ -35,7 +35,9 @@ a reviewer approves/rejects and can download as a PDF packet.
 ## 2. Features
 
 - **Claim parsing** — PDF/TXT/CSV/JSON or scanned-image upload with regex-based structured field
-  extraction and a manual-correction path when extraction confidence is low.
+  extraction. When the claim ID is missing, or OCR read a field it commonly gets wrong (the ₹ sign,
+  the letter O in ICD-10 codes), a review form shows the extracted fields with warnings and nothing
+  is saved until a person confirms them.
 - **Grounded LLM extraction fallback** — when regex misses fields, a live LLM may fill them, but
   every value must be found in the source text (`grounding.py`) or it is rejected and reported.
   For clinical notes the LLM only *locates* verbatim quotes; values are still derived from those
@@ -43,18 +45,29 @@ a reviewer approves/rejects and can download as a PDF packet.
   `heuristic`.
 - **OCR** — scanned PDF pages (no usable text layer) and PNG/JPG/TIFF uploads are OCR'd with
   Tesseract. `GET /health` on the AI service reports whether OCR is available.
-- **Denial code analysis** — a demo CARC/RARC-style dictionary of 22 codes (CO-4, CO-11, CO-16,
-  CO-18, CO-22, CO-27, CO-29, CO-45, CO-50, CO-96, CO-97, CO-109, CO-119, CO-151, CO-167, CO-197,
-  CO-236, CO-252, PR-1, PR-2, PR-3, PR-204, OA-23) with, for each: typical resolution (appeal vs.
-  corrected claim), recommended next step, documents to gather, and an appeal strategy that leads
-  the generated letter. Unknown codes are handled gracefully.
-- **Policy library + real RAG** — PDF/TXT policies are chunked (respecting section/page structure),
+- **Rejection code analysis** — a dictionary of 20 Indian health-insurance rejection reasons
+  (MED-NEC, DIAG-ONLY, DOCS-INCOMPLETE, PED-NONDISCLOSURE, PED-WAITING, INITIAL-WAITING,
+  SPECIFIC-WAITING, PERM-EXCLUSION, MIN-24H, LATE-INTIMATION, CASHLESS-DENIED, ROOM-RENT-CAP,
+  NON-PAYABLE, SI-EXHAUSTED, POLICY-LAPSED, NON-NETWORK, OPD-NOT-COVERED, COPAY, DUPLICATE,
+  FRAUD-SUSPECT) with, for each: typical resolution (appeal vs. corrected claim), recommended next
+  step, documents to gather, and an appeal strategy that leads the generated letter. Unknown codes
+  are handled gracefully.
+- **Policy library + hybrid RAG** — PDF/TXT policies are chunked (respecting section/page structure),
   embedded with `all-MiniLM-L6-v2` (run through fastembed / ONNX), and indexed in FAISS by default (or Qdrant Cloud, if
-  configured). Retrieval returns citation-ready
-  results (`section`, `page`, `relevance`).
+  configured). Retrieval blends embedding similarity with BM25 keyword scores
+  (`0.6 × cosine + 0.4 × BM25`); if the embedding model can't be loaded (no internet, no local
+  copy) it falls back to BM25 alone, so search keeps working offline. `GET /health` reports which
+  mode is active. Results are citation-ready (`section`, `page`, `relevance`).
 - **Clinical evidence extraction** — structured, source-tracked evidence (duration, conservative
   treatment, treatment failure, physician recommendation) pulled deterministically from clinical
-  notes so nothing is hallucinated.
+  notes so nothing is hallucinated. Every clinical document attached to a claim is read together
+  (oldest first, with continuous page numbers), so a report uploaded later to fix a gap counts when
+  the claim is analysed again. Beyond spine surgery it also reads investigations (MRI, CT,
+  ECG, echo, angiography, ultrasound…), pre-authorisation references, emergency admission and how
+  soon the insurer was intimated, room
+  category and per-day room rent, and pre-existing-disease disclosure, so knee replacement,
+  cardiac (PTCA) and maternity (LSCS) policies are matched too — including room-rent caps
+  (`CONFLICT` when the rent is above the policy limit).
 - **Requirement matching** — every policy requirement is matched against evidence as
   `MATCH` / `PARTIAL` / `NOT_FOUND` / `CONFLICT` with a confidence score. Missing evidence is never
   auto-marked as satisfied.
@@ -76,12 +89,32 @@ a reviewer approves/rejects and can download as a PDF packet.
   Download PDF, plus **version history** with a word-level diff against the current letter and
   one-click restore (restores are themselves undoable).
 - **Appeal deadline tracking** — the filing deadline is computed from the denial date (or,
-  conservatively, the date of service) and a per-claim payer window (default 180 days). Deadlines
+  conservatively, the date of service) and a per-claim insurer window (default 365 days). Deadlines
   show on the claim, the Claims list, and the Dashboard; a background job notifies users once when
   a claim is within 14 days and again if it goes overdue.
 - **Outcome tracking** — after approval, mark an appeal submitted, then record Won / Partially won
   (with amount) / Denial upheld. Analytics shows win rate, recovered dollars, win rate by denial
   code, and win rate by appealability class (does the score predict outcomes?).
+- **Several hospitals on one install** — every claim, policy, appeal, analysis, notification,
+  audit entry and job belongs to a hospital. A Mongoose plugin filters every query and stamps
+  every new record with the signed-in user's hospital, so one hospital can never see another's
+  data. Staff join with an invite code (Settings → Hospital); whoever registers a new hospital
+  becomes its admin. Existing data is moved into a default hospital automatically on start-up.
+- **Background batch analysis** — "Analyze unscored" on the Claims page (or "Analyze all" after a
+  batch import) queues the analyses in MongoDB and works through them two at a time, with a live
+  progress panel, automatic retries for temporary AI-service errors, cancel, and a notification
+  when the batch is finished. Several server instances can share the queue safely.
+- **Insurance Ombudsman complaint** — when the insurer rejects the grievance or doesn't answer
+  within 30 days, the app drafts a complaint under Rule 14 of the Insurance Ombudsman Rules, 2017,
+  and checks eligibility (written grievance first, filed within one year, claim ≤ ₹50 lakh).
+- **Appeal letters in Hindi** — a Hindi version of the approved letter for the patient, with the
+  policy citations, amounts and dates kept exactly as in the English letter.
+- **Deadline e-mails** — the same 14-day / overdue deadline alerts are also e-mailed to the
+  hospital's admins and the claim's uploader (`DEADLINE_EMAILS=false` turns e-mails off).
+- **Time-saved study** — Analytics has a tool for timing people preparing the same appeal by hand
+  and with ClaimAssist; it reports median minutes, % time saved and speed-up.
+- **Score vs. outcome chart** — a scatter plot of appealability score against % recovered for
+  decided appeals, with the correlation, so you can check whether the score predicts outcomes.
 - **Batch import & triage** — upload a CSV/JSON of many denied claims; they're ranked by estimated
   recoverable dollars (denial-code overturn prior × amount, replaced by the appealability score once
   analyzed). A sample file is at `data/demo/claims/batch_claims.csv`.
@@ -90,11 +123,13 @@ a reviewer approves/rejects and can download as a PDF packet.
 - **Dashboard & Analytics** — claims/denials/appeals/recovery stats with Recharts visualizations.
 - **Demo Mode** — a "Load Demo Case" button that loads three synthetic cases (each with its own
   payer policy and clinical notes) so you can demo everything without uploading files:
-  `CLM-2026-001` strong CO-50 lumbar MRI, `CLM-2026-002` weak CO-50 cervical MRI (gaps), and
-  `CLM-2026-003` CO-197 prior-authorization denial against a stricter 8-week policy.
-- **Measured accuracy** — a hand-labelled evaluation set and script (`ai-service/evaluation/`)
-  reporting extraction precision/recall/F1, parsing accuracy, retrieval Hit@k/MRR (MiniLM vs. a
-  TF-IDF baseline) and matching accuracy. See [§11](#11-evaluation).
+  `CLM-2026-001` strong MED-NEC lumbar microdiscectomy, `CLM-2026-002` weak MED-NEC cervical
+  admission (gaps), and `CLM-2026-003` CASHLESS-DENIED lumbar microdiscectomy against a stricter
+  policy.
+- **Measured accuracy** — two hand-labelled evaluation sets and scripts (`ai-service/evaluation/`)
+  reporting extraction precision/recall/F1, parsing accuracy, retrieval Hit@k/MRR (TF-IDF, BM25,
+  MiniLM and hybrid) and matching accuracy across spine, orthopaedic, cardiac and maternity cases,
+  plus a script that measures whether the LLM fallback helps. See [§11](#11-evaluation).
 
 ## 3. Architecture
 
@@ -184,8 +219,19 @@ JWT_SECRET=replace-this-with-a-long-random-string
 AI_SERVICE_URL=http://127.0.0.1:8000
 AI_SERVICE_TOKEN=          # optional shared secret; must match the AI service's value
 CLIENT_ORIGIN=http://localhost:5173
-RESEND_API_KEY=            # optional: email password-reset links (else printed to console)
+RESEND_API_KEY=            # optional: email password-reset links and deadline alerts
 MAIL_FROM=ClaimAssist AI <onboarding@resend.dev>
+DEADLINE_EMAILS=true       # "false" keeps deadline alerts in-app only
+
+# Hospitals (multi-tenant)
+DEFAULT_ORGANIZATION_NAME=Default Hospital   # hospital for existing data and plain sign-ups
+ALLOW_ORGANIZATION_SIGNUP=true               # "false": new hospitals can't self-register
+
+# Background analysis queue
+JOB_WORKER=true            # "false" on instances that should not process jobs
+JOB_CONCURRENCY=2          # analyses run at the same time per instance
+JOB_POLL_MS=2000
+JOB_STALE_MS=600000        # a job "running" longer than this is re-queued
 ```
 
 **`ai-service/.env`**
@@ -195,6 +241,9 @@ LLM_API_KEY=              # your Gemini API key (get one at https://aistudio.goo
 LLM_MODEL=gemini-2.5-flash
 
 EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2
+EMBEDDING_MODEL_PATH=     # optional: folder with a local all-MiniLM-L6-v2 ONNX copy (no download)
+RETRIEVAL_MODE=hybrid     # hybrid (default) | dense | keyword
+HYBRID_DENSE_WEIGHT=0.6   # weight of embedding similarity in hybrid mode
 
 VECTOR_STORE=faiss        # or "qdrant" for a hosted Qdrant Cloud cluster
 VECTOR_INDEX_DIR=./storage/indexes
@@ -268,11 +317,18 @@ Self-registered accounts (email or Google) start as **Reviewer**; an admin promo
 
 ## 8. Demo Workflow
 
+> **Full end-to-end test:** `Demo_Test_Pack/00_START_HERE.md` (also as PDF) walks through five
+> cases with ready-made letters, policies and notes: a strong cardiac case approved by a second
+> person, a knee case whose gaps are fixed with a second document, a scanned maternity letter with
+> a room-rent conflict escalated to the Ombudsman, batch background analysis, and a second
+> hospital that cannot see the first one's data. Every expected score in it was produced by the
+> real pipeline. Reset with `npm run reset:test-pack` in `server`.
+
 1. Log in.
 2. On the Dashboard, click **Load Demo Case** (loads all three demo claims).
-3. You'll land on claim `CLM-2026-001` (CO-50 — Medical Necessity, MRI Lumbar Spine). Try
+3. You'll land on claim `CLM-2026-001` (MED-NEC — not medically necessary, lumbar microdiscectomy). Try
    `CLM-2026-002` afterwards to see a Weak score and the Fix-the-Gaps checklist.
-4. Click **Analyze Claim** — this indexes the bundled synthetic ABC Health MRI policy, retrieves
+4. Click **Analyze Claim** — the bundled synthetic insurer policy is already indexed; the analysis retrieves
    the relevant sections via RAG, extracts clinical evidence, matches requirements, and computes
    the appealability score.
 5. Explore the **Denial Analysis**, **Policy Evidence**, **Clinical Evidence**, and **AI Analysis**
@@ -287,6 +343,11 @@ Self-registered accounts (email or Google) start as **Reviewer**; an admin promo
    AI Analysis tab.
 10. On **Claims**, click **Batch Import (CSV)** and choose `data/demo/claims/batch_claims.csv` to see
     batch triage (two rows are intentionally invalid to show skip reporting).
+11. On the approved appeal, open **Follow-on documents** for the Hindi letter and, if the insurer
+    rejects the grievance or doesn't reply in 30 days, the Insurance Ombudsman complaint.
+12. On **Claims**, click **Analyze unscored** to analyse every remaining claim in the background and
+    watch the progress panel. In **Settings → Hospital**, copy the invite code a colleague uses to
+    join your hospital.
 
 ## 9. API Documentation
 
@@ -304,7 +365,12 @@ Self-registered accounts (email or Google) start as **Reviewer**; an admin promo
 | GET | `/claims/:id` | Get a claim |
 | PUT | `/claims/:id` | Update a claim |
 | DELETE | `/claims/:id` | Delete a claim |
-| POST | `/claims/:id/analyze` | Run the full AI pipeline |
+| POST | `/claims/:id/analyze` | Run the full AI pipeline (waits for the result) |
+| POST | `/claims/analyze-batch` | Queue background analyses (`claimIds` or `scope: "unanalyzed"`) |
+| GET | `/jobs` | Recent background jobs |
+| GET | `/jobs/batches/:batchId` | Progress of a batch |
+| DELETE | `/jobs/batches/:batchId` | Cancel a batch's queued jobs |
+| POST | `/jobs/:id/retry` | Re-queue a failed job |
 | GET | `/claims/:id/analysis` | Get stored analysis |
 | POST | `/claims/:id/generate-appeal` | Generate the appeal letter |
 | POST | `/claims/:id/chat` | Ask a cited question about the claim |
@@ -323,46 +389,70 @@ Self-registered accounts (email or Google) start as **Reviewer**; an admin promo
 | GET | `/appeals/:id/pdf` | Download the appeal packet PDF |
 | POST | `/appeals/:id/versions/:index/restore` | Restore an earlier letter version |
 | POST | `/appeals/:id/outcome` | Record payer outcome (PENDING/WON/PARTIAL/LOST) |
+| POST | `/appeals/:id/translate` | Hindi version of the letter (`language: "hi"`) |
+| POST | `/appeals/:id/ombudsman` | Insurance Ombudsman complaint + eligibility check |
+| GET/POST/DELETE | `/time-study` | Time-saved study entries and summary |
+| GET/PUT | `/organization` | Current hospital (admins can rename) |
+| POST | `/organization/invite-code` | Rotate the hospital's invite code |
 | GET | `/dashboard/stats` | Dashboard/analytics stats |
 
 ### Python AI Service (`/ai`)
 `POST /parse-claim` · `POST /extract-clinical-evidence` · `POST /index-policy` ·
 `POST /retrieve-policy` · `POST /extract-requirements` · `POST /match-evidence` ·
 `POST /score-appealability` · `POST /generate-appeal` · `POST /generate-packet` ·
+`POST /translate-appeal` · `POST /ombudsman-complaint` ·
 `GET /denial-codes/{code}` · `POST /parse-claims-batch` · `POST /gap-advice` · `POST /claim-chat`
 
 Interactive docs available at `http://localhost:8000/docs` while the AI service is running.
 
 ## 10. Database Schema (MongoDB)
 
-`User`, `Patient`, `Claim`, `Policy`, `ClinicalDocument`, `Analysis`, `Evidence`,
-`Appeal`, `Notification`, `AuditLog` — see `server/src/models/`.
+`Organization`, `User`, `Patient`, `Claim`, `Policy`, `ClinicalDocument`, `Analysis`, `Evidence`,
+`Appeal`, `Notification`, `AuditLog`, `Job`, `TimeStudy` — see `server/src/models/`. Every model
+except `Organization` carries an `organization` field (added by
+`models/plugins/tenantScope.js`); claim and patient IDs are unique per hospital.
+`npm run migrate:organizations` runs the upgrade by hand (the server also runs it on start-up).
 
 ## 11. Evaluation
 
 ```bash
 cd ai-service
-python -m evaluation.evaluate            # writes evaluation/RESULTS.md
+python -m evaluation.evaluate             # original spine set  -> evaluation/RESULTS.md
+python -m evaluation.evaluate_extended    # 4 specialities      -> evaluation/RESULTS_EXTENDED.md
 python -m evaluation.evaluate --no-embeddings   # offline: skip the MiniLM retriever
+LLM_PROVIDER=gemini LLM_API_KEY=... python -m evaluation.evaluate_llm   # LLM fallback -> RESULTS_LLM.md
+python -m evaluation.evaluate_llm --selftest    # no key: checks invented LLM answers are rejected
 ```
 
-The labelled set (`evaluation/dataset.py`) has 10 clinical notes, 4 EOBs, 14 retrieval queries over
-3 policies and 3 end-to-end cases, including deliberately hard ones (informal phrasing, negation,
-unlabeled prose). With the LLM fallback off, the deterministic pipeline scores:
+The **extended set** (`evaluation/dataset_extended.py`) covers spine, orthopaedic (knee
+replacement), cardiac (PTCA) and maternity (LSCS) cases: 51 clinical notes, 12 rejection letters
+in labelled, table and prose layouts, 46 retrieval queries over 6 policies, and 12 end-to-end cases
+with 51 labelled policy requirements. With the LLM fallback off:
 
 | Component | Metric | Result |
 |---|---|---|
 | Clinical evidence extraction | micro precision / recall / F1 | 100% / 92% / 0.96 |
-| Claim (EOB) parsing | field accuracy | 88% (28/32) |
-| Policy retrieval, TF-IDF baseline | Hit@1 / MRR / Recall@6 | 79% / 0.84 / 87% |
-| Requirement matching | status accuracy | 92% (12/13) |
+| Rejection-letter parsing | field accuracy | 88% (84/96) |
+| Policy retrieval, TF-IDF / BM25 | MRR | 0.76 / 0.80 |
+| Policy retrieval, MiniLM / **hybrid** | MRR (Hit@1) | 0.83 (74%) / **0.84 (76%)** |
+| Requirement matching | status accuracy | 88% (51 requirements) |
 
-The evaluation found two extractor bugs, now fixed: negated findings ("no weakness reported",
-"therapy has not failed") counted as positive, and "home exercise plan" was not recognised. F1
-rose from 0.93 to 0.96 and precision from 96% to 100%. The remaining misses are the hard cases that
-regex cannot handle by design; those are what the grounded LLM fallback is for. Run the script
-where the MiniLM model can download to add the embedding-retriever row. `tests/` includes
-regression floors so CI fails if these numbers drop.
+On the original spine set, requirement matching is 100% (13/13); demo cases score 97.3 (Strong),
+40.0 (Weak) and 66.7 (Moderate).
+
+Building the extended set found real bugs, now fixed: "Rs." ended a policy sentence early, so
+room-rent limits were never extracted; room rent written as "room at Rs. 9,000 per day" was missed;
+and with a live LLM the letter parser skipped its pattern heuristics, so an unhelpful LLM made prose
+letters worse than no LLM. Running the test pack (below) through the real pipeline then found
+more: only the first clinical document of a claim was read; a claim without a patient ID could
+pick up another patient's notes; the policy search only asked spine questions, so room-rent and
+disclosure sections were missed; "6 weeks of physiotherapy" was treated as a symptom-duration
+rule; emergency intimation was never recognised; documentation completeness only counted spine
+fields, which capped non-spine cases near 84; and OCR reads ₹ as a digit. All are fixed, and an
+amount read by OCR without a ₹ sign now opens a review form instead of being saved. `evaluate_llm.py --selftest` now checks that every invented LLM answer
+is rejected and that nothing gets worse (126 of 126 rejected). The real Gemini comparison needs
+your own API key and has not been run in this repository. Remaining misses are listed at the end
+of each results file. `tests/` includes regression floors so CI fails if these numbers drop.
 
 ## 12. Security Model
 
@@ -377,7 +467,13 @@ regression floors so CI fails if these numbers drop.
 - JWT (12 h) + bcrypt; 5 failed logins lock the account for 15 minutes.
 - Roles are re-read from MongoDB on every request, so a role change or deleted account takes effect
   immediately.
-- Self-registration and Google sign-up create **reviewers**; only admins can promote.
+- Self-registration and Google sign-up create **reviewers**; only admins can promote. The only
+  exception is the person who registers a brand-new hospital, who becomes that hospital's admin
+  (`ALLOW_ORGANIZATION_SIGNUP=false` disables this).
+- Hospital isolation is enforced in the data layer, not in each controller: every query, update,
+  delete and aggregation is filtered to the signed-in user's hospital, and new records are stamped
+  with it. Policy IDs passed to the AI service are checked against the hospital's own policies, and
+  file paths are never accepted from the client.
 - Separation of duties: the user who generated an appeal cannot approve it.
 - The AI service requires a shared secret (`AI_SERVICE_TOKEN`, sent as `x-internal-token`) on every
   `/ai` route when set; the Render blueprint generates it and shares it with the backend.
@@ -388,7 +484,7 @@ regression floors so CI fails if these numbers drop.
 
 | Area | What's in place |
 | --- | --- |
-| Tests | Vitest (server + React components) and pytest (AI service), 130+ tests |
+| Tests | Vitest (server 83 + React 38) and pytest (AI service 93): 210+ tests |
 | Lint | ESLint on server and client, enforced in CI |
 | CI | GitHub Actions: lint → test → build for all three services, then Docker image builds |
 | Builds | Locked dependencies (`npm ci`), route-level code splitting, vendor chunks |
@@ -399,7 +495,7 @@ Run the checks locally:
 ```bash
 cd server && npm run lint && npm test
 cd client && npm run lint && npm test && npm run build
-cd ai-service && python -m pytest tests/
+cd ai-service && LLM_PROVIDER=mock python -m pytest tests/
 ```
 
 ## 13. Project Limitations
@@ -415,8 +511,12 @@ cd ai-service && python -m pytest tests/
 - Denial-code overturn priors and deadline windows are illustrative defaults, not payer data.
 - Vector indexes are stored on local disk (FAISS) by default; a managed Qdrant Cloud backend is
   available via `VECTOR_STORE=qdrant` for a hosted alternative.
-- Authorization is a simple two-role (Admin/Reviewer) scheme, not enterprise RBAC/SSO; all users
-  see all claims (no per-organization data scoping).
+- Authorization is a simple two-role (Admin/Reviewer) scheme per hospital, not enterprise
+  RBAC/SSO.
+- All tests run without a real MongoDB (driver calls are stubbed); run a staging deployment
+  against a real database before relying on it.
+- The time-saved study and score-vs-outcome chart only become meaningful once real people and
+  real insurer decisions are recorded; the app ships with no such data.
 
 ## 14. Future Improvements
 

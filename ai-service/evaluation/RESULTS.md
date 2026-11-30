@@ -1,6 +1,6 @@
 # ClaimAssist AI - Evaluation Results
 
-Generated 2026-10-27 by `python -m evaluation.evaluate`. Dataset: `evaluation/dataset.py` (10 clinical notes, 4 rejection letters, 14 retrieval queries over 3 policies, 3 end-to-end cases). All data is synthetic and hand-labelled; LLM fallback disabled (mock provider), so these numbers measure the deterministic pipeline. Hard cases are included on purpose.
+Generated 2026-11-24 by `python -m evaluation.evaluate`. Dataset: `evaluation/dataset.py` (10 clinical notes, 4 rejection letters, 14 retrieval queries over 3 policies, 3 end-to-end cases). All data is synthetic and hand-labelled; LLM fallback disabled (mock provider), so these numbers measure the deterministic pipeline. Hard cases are included on purpose.
 
 ## 1. Clinical evidence extraction
 
@@ -32,23 +32,36 @@ Generated 2026-10-27 by `python -m evaluation.evaluate`. Dataset: `evaluation/da
 | Retriever | Hit@1 | Hit@3 | MRR | Recall@6 |
 | --- | --- | --- | --- | --- |
 | TF-IDF keyword baseline | 79% | 86% | 0.83 | 87% |
-| MiniLM embeddings (production) | 79% | 86% | 0.85 | 96% |
+| BM25 keyword (offline fallback) | 79% | 79% | 0.83 | 87% |
+| MiniLM embeddings only | 79% | 86% | 0.85 | 96% |
+| Hybrid MiniLM + BM25 (production) | 79% | 79% | 0.83 | 94% |
+
+Sensitivity of the hybrid to the dense weight w (production default 0.6, chosen before this sweep):
+
+| w | Hit@1 | Hit@3 | MRR | Recall@6 |
+| --- | --- | --- | --- | --- |
+| 0.3 | 79% | 79% | 0.83 | 94% |
+| 0.4 | 79% | 79% | 0.84 | 94% |
+| 0.5 | 79% | 79% | 0.83 | 94% |
+| 0.6 | 79% | 79% | 0.83 | 94% |
+| 0.7 | 79% | 79% | 0.83 | 94% |
+| 0.8 | 79% | 79% | 0.83 | 94% |
 
 ## 4. Requirement matching and scores
 
-Status accuracy vs. reviewer labels: **92%** (13 labelled requirements).
+Status accuracy vs. reviewer labels: **100%** (13 labelled requirements).
 
 |  | pred MATCH | pred PARTIAL | pred NOT_FOUND |
 | --- | --- | --- | --- |
 | gold MATCH | 8 | 0 | 0 |
-| gold PARTIAL | 1 | 3 | 0 |
+| gold PARTIAL | 0 | 4 | 0 |
 | gold NOT_FOUND | 0 | 0 | 1 |
 
 | Case | Requirements | MATCH | PARTIAL | NOT_FOUND | Score | Class |
 | --- | --- | --- | --- | --- | --- | --- |
-| demo-001 vs Bharat Suraksha lumbar guideline | 7 | 5 | 0 | 2 | 86.4 | Strong |
-| demo-002 vs Navjeevan cervical guideline | 4 | 1 | 2 | 1 | 49.0 | Weak |
-| demo-003 vs Sahyog lumbar guideline | 6 | 3 | 1 | 2 | 73.4 | Moderate |
+| demo-001 vs Bharat Suraksha lumbar guideline | 6 | 6 | 0 | 0 | 97.3 | Strong |
+| demo-002 vs Navjeevan cervical guideline | 4 | 0 | 3 | 1 | 40.0 | Weak |
+| demo-003 vs Sahyog lumbar guideline | 6 | 3 | 1 | 2 | 66.7 | Moderate |
 
 ## 5. Where it fails
 
@@ -62,4 +75,3 @@ Status accuracy vs. reviewer labels: **92%** (13 labelled requirements).
 | hard-prose-letter | payer | "Sahyog General Insurance Ltd." | null |
 | hard-prose-letter | procedure | "knee arthroscopy" | null |
 | hard-prose-letter | dateOfService | "2026-05-14" | null |
-| demo-002 vs Navjeevan cervical guideline | conservative_treatment | "PARTIAL" | "MATCH" |

@@ -1,11 +1,13 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Upload, Eye, Sparkles, FileSearch, AlertCircle, FileText, X, Trash2, Download, Loader2, Layers, ArrowDownWideNarrow } from "lucide-react";
+import { Cpu, Upload, Eye, Sparkles, FileSearch, AlertCircle, FileText, X, Trash2, Download, Loader2, Layers, ArrowDownWideNarrow } from "lucide-react";
 import DashboardLayout from "../layouts/DashboardLayout";
 import StatusBadge from "../components/StatusBadge";
 import DeadlineBadge from "../components/DeadlineBadge";
 import BatchUploadResults from "../components/BatchUploadResults";
+import BatchAnalysisProgress from "../components/BatchAnalysisProgress";
+import ClaimReviewDialog from "../components/ClaimReviewDialog";
 import SearchFilter from "../components/SearchFilter";
 import Pagination from "../components/Pagination";
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -46,6 +48,12 @@ export default function Claims() {
   const [sort, setSort] = useState(() => searchParams.get("sort") || "recent");
   const [batchUploading, setBatchUploading] = useState(false);
   const [batchResult, setBatchResult] = useState(null);
+  // Background batch analysis; ?batch=<id> (the finished-batch notification
+  // links here) reopens its progress panel.
+  const [analysisBatchId, setAnalysisBatchId] = useState(() => searchParams.get("batch") || null);
+  const [queueing, setQueueing] = useState(false);
+  // Upload that needs a person to check the extracted fields before saving.
+  const [review, setReview] = useState(null);
 
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -114,6 +122,28 @@ export default function Claims() {
     }
   }
 
+  async function startBatchAnalysis(body) {
+    setQueueing(true);
+    try {
+      const res = await api.post("/claims/analyze-batch", body);
+      const { batchId, queued, skipped } = res.data.data;
+      if (!queued) {
+        toast.info("Those claims are already being analysed.");
+      } else {
+        toast.success(`Analysing ${queued} claim(s) in the background${skipped.length ? ` (${skipped.length} already queued)` : ""}.`);
+        setAnalysisBatchId(batchId);
+      }
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setQueueing(false);
+    }
+  }
+
+  const handleBatchFinished = useCallback(() => {
+    loadClaims(pagination.page, pagination.limit);
+  }, [loadClaims, pagination.page, pagination.limit]);
+
   async function handleUpload(file) {
     if (!file) return;
     setPendingFile(file);
@@ -126,10 +156,7 @@ export default function Claims() {
         headers: { "Content-Type": "multipart/form-data" },
       });
       if (res.data.data.requiresManualCorrection) {
-        toast.info("Some fields couldn't be auto-extracted — manual correction may be needed.");
-        setError(
-          "Some claim fields could not be automatically extracted. Please review and correct them manually."
-        );
+        setReview(res.data.data);
         setPendingFile(null);
       } else {
         toast.success(`Claim ${res.data.data.claim.claimId} uploaded and parsed.`);
@@ -274,6 +301,30 @@ export default function Claims() {
           result={batchResult}
           onOpenClaim={(claimId) => navigate(`/claims/${claimId}`)}
           onClose={() => setBatchResult(null)}
+          onAnalyzeAll={user?.role === "admin" && batchResult.created?.length
+            ? () => startBatchAnalysis({ claimIds: batchResult.created.map((c) => c.claimId) })
+            : undefined}
+          analyzing={queueing}
+        />
+      )}
+
+      <ClaimReviewDialog
+        review={review}
+        onCancel={() => setReview(null)}
+        onCreated={(claim) => {
+          setReview(null);
+          toast.success(`Claim ${claim.claimId} created.`);
+          navigate(`/claims/${claim.claimId}`);
+        }}
+      />
+
+      {analysisBatchId && (
+        <BatchAnalysisProgress
+          batchId={analysisBatchId}
+          canCancel={user?.role === "admin"}
+          onClose={() => setAnalysisBatchId(null)}
+          onFinished={handleBatchFinished}
+          onOpenClaim={(claimId) => navigate(`/claims/${claimId}`)}
         />
       )}
 
@@ -308,6 +359,17 @@ export default function Claims() {
             {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </label>
+        {user?.role === "admin" && (
+          <button
+            onClick={() => startBatchAnalysis({ scope: "unanalyzed" })}
+            disabled={queueing}
+            className="btn-secondary text-xs h-10 px-3 flex items-center justify-center gap-1.5 shrink-0 self-start sm:self-center"
+            title="Analyse every claim that has no appealability score yet, in the background"
+          >
+            {queueing ? <Loader2 size={14} className="animate-spin" /> : <Cpu size={14} />}
+            <span>Analyze unscored</span>
+          </button>
+        )}
         <button
           onClick={handleExportCSV}
           disabled={exporting}

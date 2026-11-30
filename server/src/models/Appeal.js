@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { tenantScope } = require("./plugins/tenantScope");
 
 const CONTENT_SOURCES = ["generated", "edited", "restored"];
 
@@ -45,6 +46,14 @@ const AppealSchema = new mongoose.Schema(
     reviewedAt: { type: Date, default: null },
     reviewerId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     pdfFileName: { type: String, default: null },
+    // Hindi copy of the current letter (regenerated on request).
+    hindiContent: { type: String, default: null, maxlength: 60000 },
+    hindiGeneratedAt: { type: Date, default: null },
+    // Insurance Ombudsman complaint, for when the insurer rejects the grievance
+    // or does not reply within one month (Insurance Ombudsman Rules, 2017).
+    ombudsmanContent: { type: String, default: null, maxlength: 60000 },
+    ombudsmanEligibility: { type: mongoose.Schema.Types.Mixed, default: null },
+    ombudsmanGeneratedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
@@ -64,5 +73,7 @@ AppealSchema.methods.replaceContent = function replaceContent(content, source, u
   this.contentUpdatedAt = new Date();
   this.contentUpdatedBy = userId || null;
 };
+
+AppealSchema.plugin(tenantScope);
 
 module.exports = mongoose.model("Appeal", AppealSchema);
